@@ -36,10 +36,18 @@ export default function ProvenanceSummary({ scan, title = "What this file carrie
         Read from the file's own structure ({scan.format === "unknown" ? "unrecognized format" : scan.format.toUpperCase()}), in your browser.
       </p>
 
-      {scan.findings.length === 0 ? (
+      {scan.status !== "complete" && (
+        <p className="mb-4 flex items-center gap-2 text-sm text-amber-200">
+          <AlertTriangle className="w-4 h-4" />
+          {scan.status === "unsupported"
+            ? "This file format is not supported by the metadata scanner. No clean result can be confirmed."
+            : "Metadata scan is incomplete. Findings below may not include all metadata in this file."}
+        </p>
+      )}
+      {scan.findings.length === 0 && scan.status === "complete" ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <ShieldCheck className="w-4 h-4 text-cyan" />
-          No metadata containers found: no EXIF, GPS, XMP, IPTC, C2PA or text chunks.
+          No supported metadata containers found.
         </p>
       ) : (
         <div className="space-y-3">
@@ -71,7 +79,7 @@ export default function ProvenanceSummary({ scan, title = "What this file carrie
           <ul className="space-y-1">
             {hints.c2pa && (
               <li>
-                Signed C2PA manifest present
+                C2PA manifest container detected; signature not verified
                 {hints.c2paMentions.length ? `; it mentions ${hints.c2paMentions.join(", ")}` : ""}.
               </li>
             )}

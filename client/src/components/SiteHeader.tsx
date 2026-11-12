@@ -50,6 +50,7 @@ const anchorLinks: NavLink[] = [
 ];
 
 const toolLinks: NavLink[] = [
+  { label: "Redactor", href: "/screenshot-redactor", highlight: true },
   { label: "Image Diff", href: "/image-diff", highlight: true },
   { label: "EXIF Viewer", href: "/exif-viewer", highlight: true },
 ];

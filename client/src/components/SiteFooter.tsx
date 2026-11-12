@@ -87,6 +87,7 @@ export default function SiteFooter() {
               { href: "/", label: "AI Metadata Remover" },
               { href: "/exif-viewer", label: "EXIF Viewer" },
               { href: "/image-diff", label: "Image Diff" },
+              { href: "/screenshot-redactor", label: "Screenshot Redactor" },
               { href: "/heic-to-jpg", label: "HEIC to JPG" },
               { href: EXTENSION_URL, label: "Chrome extension", external: true },
             ]}

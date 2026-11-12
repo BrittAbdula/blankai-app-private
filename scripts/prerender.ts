@@ -53,11 +53,12 @@ function buildRoutes(): RouteSpec[] {
     r("/", 1.0, "weekly"),
     r("/exif-viewer", 0.8),
     r("/image-diff", 0.7),
+    r("/screenshot-redactor", 0.8, "monthly", "2026-11-12"),
     ...Object.values(HUBS).map((hub) => r(hub.path, 0.8)),
     ...landingPages.map((page) => r(`/${page.slug}`, page.kind === "core" ? 0.9 : 0.8)),
     r("/blog", 0.7, "weekly"),
     ...blogPosts.map((post) => r(`/blog/${post.slug}`, 0.6, "monthly", post.dateModifiedISO ?? post.dateISO)),
-    r("/privacy", 0.2, "yearly", "2026-09-25"),
+    r("/privacy", 0.2, "yearly", "2026-11-12"),
     r("/terms", 0.2, "yearly", "2026-09-25"),
   ];
   routes.push({ path: "/404", out: "404.html", lastmod: CONTENT_REVIEWED_ISO, changefreq: "yearly", priority: 0, sitemap: false, noindex: true });
@@ -151,6 +152,7 @@ function llmsTxt(): string {
     "",
     `- [AI Metadata Remover](${SITE}/): Remove EXIF, GPS, XMP, IPTC, C2PA and PNG text metadata in the browser, with an output re-scan.`,
     `- [EXIF Viewer](${SITE}/exif-viewer): Inspect GPS, camera, AI generation and provenance fields locally.`,
+    `- [Screenshot Redactor](${SITE}/screenshot-redactor): Hide emails, phone numbers and faces locally, review areas and export a flattened PNG.`,
     `- [Image Diff](${SITE}/image-diff): Compare an original and a cleaned image pixel by pixel.`,
     "",
     "## Guides by AI generator",

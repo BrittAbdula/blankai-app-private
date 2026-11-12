@@ -1,5 +1,5 @@
 import { assertExtensionImageSupported, convertHeicToJpegFile, isHeicLike } from "@extension/lib/imagePreview";
-import { residualFindings, scanMetadata } from "@blankai-core/lib/metadataScan";
+import { residualFindings, scanMetadata, type ScanStatus } from "@blankai-core/lib/metadataScan";
 
 export interface ProcessedImageResult {
   originalName: string;
@@ -9,7 +9,9 @@ export interface ProcessedImageResult {
   sizeBefore: number;
   sizeAfter: number;
   sizeReductionPct: number;
-  quality: number;
+  quality: number | null;
+  outputFormat: "jpeg" | "png" | "webp";
+  inputScanStatus: ScanStatus;
   hashBefore: string;
   hashAfter: string;
   metadataRemoved: string[];
@@ -52,7 +54,7 @@ export async function processImage(file: File): Promise<ProcessedImageResult> {
     workFile = await convertHeicToJpegFile(file, 0.95);
   }
 
-  const originalBuffer = await workFile.arrayBuffer();
+  const originalBuffer = await file.arrayBuffer();
   const hashBefore = (await sha256Hex(originalBuffer)).slice(0, 32);
 
   const image = await loadImage(workFile);
@@ -67,27 +69,34 @@ export async function processImage(file: File): Promise<ProcessedImageResult> {
     throw new Error("Canvas is unavailable in this browser.");
   }
 
-  // JPEG has no alpha channel: paint white first so transparent areas do not
-  // turn black. Pixels are otherwise copied as-is; nothing is altered.
-  context.fillStyle = "#ffffff";
-  context.fillRect(0, 0, width, height);
   context.drawImage(image, 0, 0);
-
-  const quality = 0.92;
+  let outputFormat: "jpeg" | "png" | "webp" =
+    scanBefore.format === "png" ? "png" : scanBefore.format === "webp" ? "webp" : "jpeg";
+  if (scanBefore.format === "avif") {
+    const pixels = context.getImageData(0, 0, width, height).data;
+    for (let i = 3; i < pixels.length; i += 4) {
+      if (pixels[i] < 255) { outputFormat = "png"; break; }
+    }
+  }
   const cleanBlob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error("Canvas export failed."));
-      },
-      "image/jpeg",
-      quality,
+      (blob) => blob ? resolve(blob) : reject(new Error("Canvas export failed.")),
+      `image/${outputFormat}`,
+      outputFormat === "png" ? undefined : 0.92,
     );
   });
+  // Browsers may fall back to PNG when an encoder is unavailable.
+  if (cleanBlob.type === "image/png") outputFormat = "png";
+  else if (cleanBlob.type === "image/jpeg") outputFormat = "jpeg";
+  else if (cleanBlob.type === "image/webp") outputFormat = "webp";
+  else throw new Error("Unsupported output format returned by the browser.");
+  const quality = outputFormat === "png" ? null : 92;
 
   const cleanBuffer = await cleanBlob.arrayBuffer();
   const hashAfter = (await sha256Hex(cleanBuffer)).slice(0, 32);
-  const residual = residualFindings(await scanMetadata(cleanBlob));
+  const scanAfter = await scanMetadata(cleanBlob);
+  if (scanAfter.status !== "complete") throw new Error("Output scan incomplete; clean output could not be verified.");
+  const residual = residualFindings(scanAfter);
   if (residual.length) {
     throw new Error(`Output still contains: ${residual.map((finding) => finding.label).join(", ")}`);
   }
@@ -99,10 +108,10 @@ export async function processImage(file: File): Promise<ProcessedImageResult> {
     reader.readAsDataURL(cleanBlob);
   });
 
-  const sizeBefore = workFile.size;
+  const sizeBefore = file.size;
   const sizeAfter = cleanBlob.size;
   const sizeReductionPct = Math.round(((sizeBefore - sizeAfter) / sizeBefore) * 100);
-  const cleanedName = `${file.name.replace(/\.[^.]+$/, "") || "image"}-clean.jpg`;
+  const cleanedName = `${file.name.replace(/\.[^.]+$/, "") || "image"}-clean.${outputFormat === "jpeg" ? "jpg" : outputFormat}`;
 
   return {
     originalName: file.name,
@@ -112,7 +121,9 @@ export async function processImage(file: File): Promise<ProcessedImageResult> {
     sizeBefore,
     sizeAfter,
     sizeReductionPct,
-    quality: Math.round(quality * 100),
+    quality,
+    outputFormat,
+    inputScanStatus: scanBefore.status,
     hashBefore,
     hashAfter,
     metadataRemoved,

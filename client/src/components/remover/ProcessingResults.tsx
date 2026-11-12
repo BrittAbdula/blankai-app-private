@@ -317,7 +317,7 @@ export default function ProcessingResults({
                     </div>
                   ) : (
                     <span className="text-muted-foreground">
-                      No embedded metadata was found in the original. The new copy is still a fresh export.
+                      {r.inputScanStatus === "complete" ? "No supported metadata was found in the original. The new copy is still a fresh export." : "The original scan was incomplete or unsupported; absence of metadata could not be confirmed."}
                     </span>
                   )}
                 </div>
@@ -331,6 +331,7 @@ export default function ProcessingResults({
                   <span className={r.outputVerified ? "text-muted-foreground" : "text-amber-200"}>
                     {r.outputVerified
                       ? "Output re-scan: no metadata containers in the new file."
+                      : r.outputScanStatus !== "complete" ? "Output scan incomplete: clean output could not be verified."
                       : `Output re-scan still found: ${r.residual.map((f) => f.label).join(", ")}.`}
                   </span>
                 </div>

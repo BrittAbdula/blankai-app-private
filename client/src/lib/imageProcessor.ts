@@ -19,6 +19,7 @@ import {
   scanMetadata,
   type MetadataFinding,
   type ProvenanceHints,
+  type ScanStatus,
 } from "@/lib/metadataScan";
 
 export type OutputFormat = "auto" | "jpeg" | "png" | "webp";
@@ -55,6 +56,8 @@ export interface ProcessedImageResult {
   hints: ProvenanceHints;
   /** True when the output re-scan found no identifying metadata. */
   outputVerified: boolean;
+  inputScanStatus: ScanStatus;
+  outputScanStatus: ScanStatus;
   /** Anything the output re-scan still found (should be empty). */
   residual: MetadataFinding[];
   /** Set when the pixels were decoded from HEIC/AVIF and re-encoded. */
@@ -234,7 +237,9 @@ export async function processImage(
     height,
     found: scanBefore.findings,
     hints: scanBefore.hints,
-    outputVerified: residual.length === 0,
+    inputScanStatus: scanBefore.status,
+    outputScanStatus: scanAfter.status,
+    outputVerified: scanAfter.status === "complete" && residual.length === 0,
     residual,
     convertedFrom,
   };

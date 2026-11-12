@@ -21,7 +21,7 @@ const PROCESSING_STEPS = [
   "Reading the file locally...",
   "Scanning metadata containers...",
   "Redrawing pixels on a canvas...",
-  "Encoding a fresh JPEG...",
+  "Encoding a fresh image...",
   "Re-scanning the output...",
 ];
 const REMOVAL_TAGS = ["EXIF", "GPS", "XMP", "IPTC", "C2PA", "PNG text"];
@@ -210,7 +210,7 @@ export default function CleanTool({ onUseInCompare, seed }: CleanToolProps) {
       {
         icon: Sparkles,
         label: "Quality",
-        value: `${result.quality}% JPEG`,
+        value: result.quality === null ? "Lossless PNG" : `${result.quality}% ${result.outputFormat.toUpperCase()}`,
       },
       {
         icon: Hash,
@@ -351,9 +351,12 @@ export default function CleanTool({ onUseInCompare, seed }: CleanToolProps) {
                 </span>
               </div>
               <div className="mt-3 text-xs text-slate-400">
+                {result.inputScanStatus !== "complete" && (
+                  <p className="text-amber-200">Original scan incomplete or unsupported; the list may not include all original metadata.</p>
+                )}
                 {result.metadataRemoved.length
                   ? "Removed from the original, and confirmed absent in the new file:"
-                  : "No embedded metadata was found in the original. The new copy is a fresh export."}
+                  : result.inputScanStatus === "complete" ? "No supported metadata was found in the original. The new copy is a fresh export." : "The new copy passed its output scan."}
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {result.metadataRemoved.map((item) => (

@@ -16,6 +16,7 @@ Repository: [BrittAbdula/blankai-app](https://github.com/BrittAbdula/blankai-app
 - Keep the original format by default (PNG stays lossless with transparency, WebP stays WebP), or choose JPEG/PNG/WebP and quality
 - EXIF Viewer for inspecting and editing metadata, with the same provenance scan
 - Image Diff for comparing original and processed output
+- Local Screenshot Redactor: email/phone OCR, face suggestions, manual rectangles and flattened PNG export
 - Batch processing (up to 20 images) with ZIP download
 - HEIC/HEIF input via client-side conversion
 - Generator, platform and format landing pages plus a blog, all prerendered to static HTML
@@ -68,6 +69,8 @@ Useful commands:
 - `pnpm run preview` previews the Vite client locally
 - `pnpm run start` serves the built app through `server/index.ts`
 - `pnpm run check` runs TypeScript checks
+- `pnpm test` runs metadata scanner and provenance display regressions
+- `pnpm run test:browser` verifies extension encoding and transparency in Chrome (set `CHROME_PATH` outside the default macOS location)
 - `pnpm run format` runs Prettier
 
 ## Cloudflare Deployment
@@ -116,6 +119,7 @@ vite.config.ts         Main Vite config
 - `/` main metadata remover
 - `/exif-viewer` metadata inspection tool
 - `/image-diff` original vs processed comparison
+- `/screenshot-redactor` local screenshot privacy redaction
 - `/ai-generator-metadata` and `/platform-ai-labels` comparison hubs
 - `/remove-metadata-from-*`, `/*-label`, `/heic-to-jpg` and similar landing pages (see `landingPages.ts`)
 - `/blog` blog index
@@ -127,3 +131,13 @@ vite.config.ts         Main Vite config
 This release is available as an open-source GitHub repository at the link above.
 
 The extension build has its own notes in [`extension/README.md`](./extension/README.md).
+
+## Screenshot Redactor
+
+`pnpm dev`, `pnpm build` and `pnpm cf:build` prepare self-hosted OCR and vision assets.
+The models load only when scanning; manual redaction works without them. All detection
+and export run locally. Suggestions need user review and do not cover every kind of private information.
+
+Run `node tests/privacyRedactor.browser.mjs` against a local dev server on port 4180,
+or set `TEST_BASE_URL` for a built deployment. Set `FACE_FIXTURE` to a local portrait
+fixture to also verify real face detection and Chinese model loading.

@@ -39,7 +39,10 @@ export interface ProvenanceHints {
 
 export type ScannedFormat = "jpeg" | "png" | "webp" | "heif" | "avif" | "unknown";
 
+export type ScanStatus = "complete" | "partial" | "unsupported";
+
 export interface MetadataScan {
+  status: ScanStatus;
   format: ScannedFormat;
   findings: MetadataFinding[];
   hints: ProvenanceHints;
@@ -161,6 +164,20 @@ function truncate(value: string, max = 60): string {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
+// Recognize the manifest-store description, not arbitrary "jumb"/"c2pa" text.
+// This identifies a container only; it never verifies a cryptographic signature.
+function hasC2paStoreHeader(bytes: Uint8Array, offset = 0): boolean {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (offset + 38 > bytes.length || !startsWith(bytes, offset + 4, "jumb")) return false;
+  const outerSize = view.getUint32(offset);
+  const descriptionSize = view.getUint32(offset + 8);
+  if (descriptionSize < 30 || outerSize < 8 + descriptionSize ||
+      offset + 8 + descriptionSize > bytes.length || !startsWith(bytes, offset + 12, "jumd")) return false;
+  const uuid = [0x63, 0x32, 0x70, 0x61, 0, 0x11, 0, 0x10, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71];
+  return uuid.every((byte, i) => bytes[offset + 16 + i] === byte) &&
+    (bytes[offset + 32] & 2) !== 0 && startsWith(bytes, offset + 33, "c2pa\0");
+}
+
 // ─── TIFF / EXIF ───────────────────────────────────────────────────────────────
 
 interface ExifSummary {
@@ -187,9 +204,9 @@ function parseTiff(bytes: Uint8Array, start: number, length: number): ExifSummar
 
     const readIfd = (offset: number, visit: (tag: number, type: number, count: number, entryPos: number) => void) => {
       const pos = start + offset;
-      if (offset <= 0 || pos + 2 > end) return;
+      if (offset <= 0 || pos + 2 > end) throw new Error("Invalid TIFF IFD offset");
       const count = view.getUint16(pos, le);
-      if (count > 1000) return;
+      if (count > 1000 || pos + 2 + count * 12 + 4 > end) throw new Error("Truncated TIFF IFD");
       for (let i = 0; i < count; i++) {
         const entryPos = pos + 2 + i * 12;
         if (entryPos + 12 > end) break;
@@ -201,14 +218,14 @@ function parseTiff(bytes: Uint8Array, start: number, length: number): ExifSummar
       if (count <= 4) return ascii(bytes, entryPos + 8, count).replace(/\0+$/, "");
       const valueOffset = view.getUint32(entryPos + 8, le);
       const pos = start + valueOffset;
-      if (pos + count > end) return "";
+      if (pos + count > end) throw new Error("Truncated TIFF value");
       return latin1.decode(bytes.subarray(pos, pos + Math.min(count, 512))).replace(/\0+$/, "");
     };
 
     const readUndefinedText = (count: number, entryPos: number): string => {
       if (count <= 8) return "";
       const pos = start + view.getUint32(entryPos + 8, le);
-      if (pos + count > end) return "";
+      if (pos + count > end) throw new Error("Truncated TIFF value");
       // UserComment starts with an 8-byte character code prefix.
       return utf8.decode(bytes.subarray(pos + 8, pos + Math.min(count, 2048))).replace(/\0+/g, "").trim();
     };
@@ -242,13 +259,14 @@ function parseTiff(bytes: Uint8Array, start: number, length: number): ExifSummar
     }
     return summary;
   } catch {
-    return summary;
+    return null;
   }
 }
 
 // ─── Collector ─────────────────────────────────────────────────────────────────
 
 class Collector {
+  status: ScanStatus = "complete";
   findings = new Map<string, MetadataFinding>();
   c2pa = false;
   c2paText = "";
@@ -274,7 +292,7 @@ class Collector {
       detail: detail ? truncate(detail) : undefined,
       category: "privacy",
     });
-    if (!summary) return;
+    if (!summary) { this.status = "partial"; return; }
     if (summary.hasGps) {
       this.add({ id: "gps", label: "GPS location coordinates", category: "privacy" });
     }
@@ -389,6 +407,7 @@ class Collector {
 
     return {
       format,
+      status: this.status,
       findings,
       hints: {
         c2pa: this.c2pa,
@@ -418,6 +437,7 @@ function scanJpeg(bytes: Uint8Array, c: Collector) {
   const app11: Uint8Array[] = [];
   while (i + 4 <= bytes.length) {
     if (bytes[i] !== 0xff) {
+      c.status = "partial";
       i++;
       continue;
     }
@@ -430,9 +450,15 @@ function scanJpeg(bytes: Uint8Array, c: Collector) {
       i += 2;
       continue;
     }
-    if (marker === 0xda || marker === 0xd9) break;
+    if (marker === 0xd9) break;
+    if (marker === 0xda) {
+      const size = (bytes[i + 2] << 8) | bytes[i + 3];
+      if (size < 2 || i + 2 + size > bytes.length ||
+          bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) c.status = "partial";
+      break;
+    }
     const length = (bytes[i + 2] << 8) | bytes[i + 3];
-    if (length < 2) break;
+    if (length < 2 || i + 2 + length > bytes.length) { c.status = "partial"; break; }
     const start = i + 4;
     const size = length - 2;
     const end = Math.min(bytes.length, start + size);
@@ -467,17 +493,30 @@ function scanJpeg(bytes: Uint8Array, c: Collector) {
     i = start + size;
   }
 
-  if (app11.length) {
-    const joined = new Uint8Array(app11.reduce((n, part) => n + part.length, 0));
-    let offset = 0;
-    for (const part of app11) {
-      joined.set(part, offset);
-      offset += part.length;
+  if (i + 4 > bytes.length && !(bytes[i] === 0xff && bytes[i + 1] === 0xd9)) c.status = "partial";
+  const groups = new Map<number, Uint8Array[]>();
+  for (const part of app11) {
+    if (part.length < 16 || !startsWith(part, 0, "JP")) {
+      c.add({ id: "app11", label: "Unrecognized APP11 metadata", category: "provenance" });
+      c.status = "partial";
+      continue;
     }
-    if (indexOfAscii(joined, "c2pa") !== -1 || indexOfAscii(joined, "jumb") !== -1) {
-      c.addC2pa(joined);
+    const id = (part[2] << 8) | part[3];
+    const parts = groups.get(id) ?? [];
+    parts.push(part);
+    groups.set(id, parts);
+  }
+  for (const parts of Array.from(groups.values())) {
+    const sequence = (part: Uint8Array) => new DataView(part.buffer, part.byteOffset).getUint32(4);
+    parts.sort((a, b) => sequence(a) - sequence(b));
+    if (parts.some((part, i) => sequence(part) !== i + 1)) c.status = "partial";
+    const declaredSize = new DataView(parts[0].buffer, parts[0].byteOffset).getUint32(8);
+    const assembledSize = parts.reduce((n, part, i) => n + part.length - (i === 0 ? 8 : 16), 0);
+    if (declaredSize !== assembledSize) c.status = "partial";
+    if (sequence(parts[0]) === 1 && hasC2paStoreHeader(parts[0], 8)) {
+      for (const part of parts) c.addC2pa(part.subarray(8));
     } else {
-      c.add({ id: "jumbf", label: "JUMBF metadata box", category: "provenance" });
+      c.add({ id: "jumbf", label: "JUMBF metadata (not identified as C2PA)", category: "provenance" });
     }
   }
 }
@@ -486,16 +525,20 @@ function scanPng(bytes: Uint8Array, c: Collector) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let i = 8;
   const textKeys: string[] = [];
+  let ended = false;
+  if (!startsWith(bytes, 0, "\u0089PNG\r\n\u001a\n")) c.status = "partial";
   while (i + 8 <= bytes.length) {
     const length = view.getUint32(i);
     const type = ascii(bytes, i + 4, 4);
     const start = i + 8;
     const end = Math.min(bytes.length, start + length);
-    if (type === "IEND") break;
+    if (start + length + 4 > bytes.length) { c.status = "partial"; break; }
+    if (type === "IEND") { ended = length === 0; break; }
 
     if (type === "tEXt" || type === "zTXt" || type === "iTXt") {
       const nul = bytes.indexOf(0, start);
       const keyword = nul > start && nul < end ? latin1.decode(bytes.subarray(start, nul)) : "";
+      if (nul <= start || nul >= end) { c.status = "partial"; i = start + length + 4; continue; }
       let value = "";
       if (type === "tEXt") {
         value = latin1.decode(bytes.subarray(nul + 1, Math.min(end, nul + 1 + 20000)));
@@ -519,7 +562,11 @@ function scanPng(bytes: Uint8Array, c: Collector) {
     } else if (type === "eXIf") {
       c.addExif(parseTiff(bytes, start, length));
     } else if (type === "caBX") {
-      c.addC2pa(bytes.subarray(start, end));
+      if (hasC2paStoreHeader(bytes.subarray(start, end))) {
+        c.addC2pa(bytes.subarray(start, end));
+        if (view.getUint32(start) !== end - start) c.status = "partial";
+      }
+      else { c.status = "partial"; c.add({ id: "jumbf", label: "Unrecognized provenance container", category: "provenance" }); }
     } else if (type === "iCCP") {
       c.add({ id: "icc", label: "ICC color profile", category: "technical" });
     } else if (type === "tIME") {
@@ -527,6 +574,7 @@ function scanPng(bytes: Uint8Array, c: Collector) {
     }
     i = start + length + 4;
   }
+  if (!ended) c.status = "partial";
   if (textKeys.length) {
     c.add({
       id: "png-text",
@@ -540,11 +588,13 @@ function scanPng(bytes: Uint8Array, c: Collector) {
 function scanWebp(bytes: Uint8Array, c: Collector) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let i = 12;
+  if (bytes.length < 12 || view.getUint32(4, true) + 8 !== bytes.length) c.status = "partial";
   while (i + 8 <= bytes.length) {
     const type = ascii(bytes, i, 4);
     const size = view.getUint32(i + 4, true);
     const start = i + 8;
     const end = Math.min(bytes.length, start + size);
+    if (start + size + (size % 2) > bytes.length) { c.status = "partial"; break; }
     if (type === "EXIF") {
       const tiffStart = startsWith(bytes, start, "Exif\0") ? start + 6 : start;
       c.addExif(parseTiff(bytes, tiffStart, end - tiffStart));
@@ -553,13 +603,20 @@ function scanWebp(bytes: Uint8Array, c: Collector) {
     } else if (type === "ICCP") {
       c.add({ id: "icc", label: "ICC color profile", category: "technical" });
     } else if (type === "C2PA") {
-      c.addC2pa(bytes.subarray(start, end));
+      if (hasC2paStoreHeader(bytes.subarray(start, end))) {
+        c.addC2pa(bytes.subarray(start, end));
+        if (view.getUint32(start) !== end - start) c.status = "partial";
+      }
+      else { c.status = "partial"; c.add({ id: "jumbf", label: "Unrecognized provenance container", category: "provenance" }); }
     }
     i = start + size + (size % 2);
   }
+  if (i !== bytes.length) c.status = "partial";
 }
 
 async function scanIsoBmff(file: Blob, bytes: Uint8Array, c: Collector) {
+  // exifr and the fallback do not cover every BMFF metadata location.
+  c.status = "partial";
   try {
     const exifr = (await import("exifr")).default;
     const out = (await exifr.parse(file, {
@@ -599,7 +656,7 @@ async function scanIsoBmff(file: Blob, bytes: Uint8Array, c: Collector) {
     // exifr could not read the container; fall through to byte search.
   }
   const jumb = indexOfAscii(bytes, "jumb");
-  if (jumb !== -1 && indexOfAscii(bytes, "c2pa", Math.max(0, jumb - 64), jumb + 4096) !== -1) {
+  if (jumb >= 4 && hasC2paStoreHeader(bytes, jumb - 4)) {
     c.addC2pa(bytes.subarray(Math.max(0, jumb - 64), Math.min(bytes.length, jumb + 1_000_000)));
   }
 }
@@ -626,7 +683,9 @@ export async function scanMetadata(file: Blob, preloaded?: Uint8Array): Promise<
     else if (format === "png") scanPng(bytes, c);
     else if (format === "webp") scanWebp(bytes, c);
     else if (format === "heif" || format === "avif") await scanIsoBmff(file, bytes, c);
+    else c.status = "unsupported";
   } catch (error) {
+    c.status = "partial";
     console.warn("metadata scan stopped early", error);
   }
   return c.finish(format);

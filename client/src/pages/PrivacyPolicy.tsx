@@ -25,7 +25,7 @@ export default function PrivacyPolicy() {
     window.scrollTo(0, 0);
   }, []);
 
-  const lastUpdated = "September 25, 2026";
+  const lastUpdated = "November 12, 2026";
   const effectiveDate = "September 25, 2026";
   const contactEmail = "support@blankai.app";
   const siteUrl = "https://blankai.app";
@@ -123,6 +123,11 @@ export default function PrivacyPolicy() {
                 At no point during image processing are your images transmitted
                 to our servers or any third-party server.
               </strong>
+            </p>
+            <p>
+              The Screenshot Redactor downloads recognition software and models from this site only when you start a scan.
+              Email, phone-number and face detection runs on your device. Images, recognized text and selected areas are
+              kept in memory for the current page and are not uploaded. Your browser may cache model files for later scans.
             </p>
           </Section>
 

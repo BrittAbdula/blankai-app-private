@@ -6,6 +6,7 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
+import ScreenshotRedactor from "./pages/ScreenshotRedactor";
 import ImageDiff from "./pages/ImageDiff";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
@@ -20,6 +21,7 @@ function Router() {
   return (
     <Switch>
       <Route path={"/"} component={Home} />
+      <Route path={"/screenshot-redactor"} component={ScreenshotRedactor} />
       <Route path={"/image-diff"} component={ImageDiff} />
       <Route path={"/exif-viewer"} component={ExifViewer} />
       {(Object.keys(HUBS) as HubKey[]).map((key) => (

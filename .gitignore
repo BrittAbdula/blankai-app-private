@@ -110,3 +110,9 @@ temp/
 
 # web-ext
 extension/web-ext-artifacts/
+
+# Generated local inference runtime assets
+client/public/privacy-assets/
+
+# Browser verification screenshots
+output/playwright/
