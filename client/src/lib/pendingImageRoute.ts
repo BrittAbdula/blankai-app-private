@@ -7,6 +7,8 @@ export const EXIF_TRANSFER_READY = "blankai-exif-ready";
 export const EXIF_TRANSFER_FILE = "blankai-exif-file";
 export const EXIF_TRANSFER_RECEIVED = "blankai-exif-received";
 export const EXIF_TRANSFER_ERROR = "blankai-exif-error";
+/** Dispatch after stashing a file to load it into an already mounted remover. */
+export const REMOVER_PENDING_UPLOAD_EVENT = "blankai-home-pending-upload";
 const EXIF_TRANSFER_CHANNEL_PREFIX = "blankai-exif-transfer";
 
 function getPendingWindow() {

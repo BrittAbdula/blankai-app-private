@@ -34,6 +34,7 @@ export interface Section {
   heading: string;
   body: string[];
   bullets?: string[];
+  link?: LinkRef;
 }
 
 export interface Faq {
@@ -54,6 +55,8 @@ export interface LandingPageData {
   name: string;
   title: string;
   description: string;
+  /** Last substantive update; unchanged pages keep their original review date. */
+  dateModifiedISO?: string;
   h1: string;
   eyebrow: string;
   intro: string;
@@ -74,6 +77,7 @@ export interface LandingPageData {
 }
 
 export interface HubData {
+  dateModifiedISO?: string;
   key: HubKey;
   path: string;
   name: string;
@@ -133,6 +137,7 @@ const SRC = {
 export const HUBS: Record<HubKey, HubData> = {
   generators: {
     key: "generators",
+    dateModifiedISO: "2026-11-12",
     path: "/ai-generator-metadata",
     name: "AI generators",
     title: "AI Image Metadata by Generator (2026 Comparison) | BlankAI",
@@ -146,8 +151,9 @@ export const HUBS: Record<HubKey, HubData> = {
     tableIntro:
       "BlankAI can remove the first two columns, because they are file metadata. The last two are part of the image and stay after cleaning.",
     tableNote:
-      "“Not documented” means the vendor has not said either way. “Sometimes” depends on the product, plan or settings. Reviewed September 25, 2026.",
+      "“Not documented” means the vendor has not said either way. “Sometimes” depends on the product, software version or settings. Follow each guide for its sources and update date.",
     sections: [
+      {"heading": "Read the fields in your own file", "body": ["Use the four-layer guide to distinguish plain text fields, signed provenance and pixel marks, then follow its inspection checklist on the actual file you intend to share."], "link": {"label": "Learn how to read AI image metadata", "href": "/blog/what-is-ai-metadata-and-why-it-matters"}},
       {
         heading: "Why generators mark their output in 2026",
         body: [
@@ -158,7 +164,7 @@ export const HUBS: Record<HubKey, HubData> = {
       {
         heading: "SynthID is becoming the shared watermark",
         body: [
-          "Google's SynthID is now used beyond Google. OpenAI adds it to ChatGPT and API images since May 2026, and Apple has said Apple Intelligence images will carry it after a software update later this year. Google reports more than 100 billion images and videos marked. Meta went its own way with Content Seal, and TikTok and ByteDance use their own watermarks.",
+          "Google's SynthID is now used beyond Google. OpenAI adds it to ChatGPT and API images since May 2026, and Apple documents it for selected Apple Intelligence tools starting with its 27.2 software releases. Google reports more than 100 billion images and videos marked. Meta went its own way with Content Seal, and TikTok and ByteDance use their own watermarks.",
           "The practical result: removing metadata no longer makes an image from these services unrecognizable to the company that made it. Their checkers read the watermark, not the file's metadata.",
         ],
       },
@@ -176,14 +182,14 @@ export const HUBS: Record<HubKey, HubData> = {
       },
       {
         q: "Which generators add an invisible watermark?",
-        a: "Google and OpenAI use SynthID. Meta uses Content Seal on Muse Image. ByteDance says Dreamina output carries an invisible watermark. Some local pipelines, such as Stability's SDXL scripts and the FLUX.1 reference code, add a DWT-DCT watermark. Apple has announced SynthID for a later iOS 27 update.",
+        a: "Google and OpenAI use SynthID. Meta uses Content Seal on Muse Image. ByteDance says Dreamina output carries an invisible watermark. Some local pipelines, such as Stability's SDXL scripts and the FLUX.1 reference code, add a DWT-DCT watermark. Apple documents SynthID for selected Apple Intelligence tools starting with its 27.2 software releases.",
       },
       {
         q: "Can BlankAI remove invisible watermarks?",
         a: "No. BlankAI removes file metadata: EXIF, GPS, XMP, IPTC, C2PA and PNG text chunks. Invisible watermarks are part of the pixels, and BlankAI does not alter pixels to defeat them.",
       },
     ],
-    sources: [SRC.euArticle50, SRC.euCode, SRC.caSb942, SRC.googleIdentify, SRC.openaiProvenance, SRC.chinaMeasures],
+    sources: [{ label: "Apple Support: SynthID in Apple Intelligence (November 2026)", href: "https://support.apple.com/en-us/149520" }, SRC.euArticle50, SRC.euCode, SRC.caSb942, SRC.googleIdentify, SRC.openaiProvenance, SRC.chinaMeasures],
   },
   platforms: {
     key: "platforms",
@@ -246,6 +252,7 @@ export const landingPages: LandingPageData[] = [
   // ── Core: C2PA ────────────────────────────────────────────────────────────────
   {
     slug: "remove-ai-content-credentials",
+    dateModifiedISO: "2026-11-12",
     kind: "core",
     name: "Remove Content Credentials",
     title: "Remove AI Content Credentials (C2PA) from Images | BlankAI",
@@ -269,6 +276,7 @@ export const landingPages: LandingPageData[] = [
       { key: "invisible", layer: "Soft binding to a watermark", status: "varies", detail: "Durable Content Credentials pair the manifest with an invisible watermark so the manifest can be looked up again from a cloud copy.", action: "not-removed" },
     ],
     sections: [
+      {"heading": "Check the saved output", "body": ["Use a separate original and output file when checking whether embedded credentials were removed. The walkthrough explains complete versus incomplete scans and external provenance matches."], "link": {"label": "Verify C2PA removal step by step", "href": "/blog/how-to-remove-c2pa-metadata"}},
       {
         heading: "What Content Credentials are",
         body: [
@@ -317,7 +325,7 @@ export const landingPages: LandingPageData[] = [
       },
       {
         q: "Is it legal to remove C2PA data?",
-        a: "In the US and EU, the current rules place duties on AI providers and, in California from 2027, on large platforms. They do not penalize individuals for cleaning their own files. China's labeling measures do prohibit removing AI labels, and some generators' terms forbid it. This is general information, not legal advice.",
+        a: "It depends on your location, the information being removed and how you use the file. Removing personal details such as GPS is different from removing AI-origin or copyright information. Check applicable law, the generator's terms and the platform's disclosure rules. Cleaning metadata does not cancel a disclosure duty or make an AI-generated image human-made. This is general information, not legal advice.",
       },
       {
         q: "Does it work with PNG, WebP, HEIC and AVIF?",
@@ -343,6 +351,7 @@ export const landingPages: LandingPageData[] = [
   // ── Core: EXIF / GPS privacy ──────────────────────────────────────────────────
   {
     slug: "image-metadata-remover",
+    dateModifiedISO: "2026-11-12",
     kind: "core",
     name: "Image Metadata Remover",
     title: "Image Metadata Remover: Remove EXIF & GPS Online | BlankAI",
@@ -364,6 +373,7 @@ export const landingPages: LandingPageData[] = [
       { layer: "HDR gain map and depth data", status: "varies", detail: "Extra images stored inside iPhone and Pixel photos. The clean copy does not include them, so the HDR brightness boost is lost.", action: "removed" },
     ],
     sections: [
+      {"heading": "Interpret the result before sharing", "body": ["A scan report describes supported file metadata. Use the checklist to review privacy fields, output quality and an AI label that remains after cleaning."], "link": {"label": "What metadata removal changes", "href": "/blog/undetectable-ai-images-guide"}},
       {
         heading: "Why remove photo metadata before sharing",
         body: [
@@ -731,6 +741,7 @@ export const landingPages: LandingPageData[] = [
   // ── Generator: Grok ───────────────────────────────────────────────────────────
   {
     slug: "remove-metadata-from-grok-images",
+    dateModifiedISO: "2026-11-12",
     kind: "generator",
     hub: "generators",
     name: "Grok Imagine",
@@ -755,7 +766,7 @@ export const landingPages: LandingPageData[] = [
         heading: "What xAI says about marking",
         body: [
           "xAI's FAQ says generated images and videos carry a visible Grok watermark, and its usage policy treats removing provenance signals as a violation. Grok Imagine 1.5 went into wide release on 17 June 2026 with image-to-video generation, and the same marking applies.",
-          "Because xAI documents no C2PA manifest, images posted on X are not labeled automatically by systems that read Content Credentials.",
+          "An undocumented feature is not evidence that it is absent. Check the actual downloaded file for C2PA or other metadata. Platforms can also use watermarks, classifiers and user disclosures, so missing C2PA alone does not tell you whether an image will receive an AI label.",
         ],
       },
       {
@@ -928,6 +939,7 @@ export const landingPages: LandingPageData[] = [
   // ── Generator: Stable Diffusion / ComfyUI ─────────────────────────────────────
   {
     slug: "remove-metadata-from-stable-diffusion-images",
+    dateModifiedISO: "2026-11-12",
     kind: "generator",
     hub: "generators",
     name: "Stable Diffusion / ComfyUI",
@@ -949,6 +961,7 @@ export const landingPages: LandingPageData[] = [
       { key: "visible", layer: "Visible watermark", status: "no", detail: "No visible mark.", action: "n/a" },
     ],
     sections: [
+      {"heading": "Inspect a known PNG example", "body": ["Try the downloadable PNG with parameters, prompt and workflow fields, then compare its cleaned copy. The guide records the dimensions, scan results and pixel comparison."], "link": {"label": "Inspect the Stable Diffusion metadata example", "href": "/blog/stable-diffusion-metadata-guide"}},
       {
         heading: "Why remove generation data",
         body: [
@@ -1112,23 +1125,24 @@ export const landingPages: LandingPageData[] = [
   // ── Generator: Apple ──────────────────────────────────────────────────────────
   {
     slug: "remove-metadata-from-apple-image-playground-images",
+    dateModifiedISO: "2026-11-12",
     kind: "generator",
     hub: "generators",
     name: "Apple Intelligence",
     title: "Remove Metadata from Apple Image Playground Photos | BlankAI",
     description:
-      "Image Playground and Photos Clean Up write AI labels into image metadata, and Apple plans SynthID for iOS 27. See what is in your file and what cleaning changes.",
+      "Inspect metadata in Image Playground and Photos AI edits. Learn how SynthID in Apple's 27.2 software differs from the file data BlankAI removes.",
     h1: "Remove Metadata from Apple Image Playground and Clean Up Photos",
     eyebrow: "Apple Intelligence · iOS 27",
     intro:
-      "Apple labels AI output in metadata. An independent forensic analysis found that Image Playground names itself in EXIF, and that photos edited with Clean Up get the IPTC credit “Apple Photos Clean Up” and the digital source type compositeWithTrainedAlgorithmicMedia, while camera model and GPS are dropped. Apple has also said a SynthID watermark is coming to Apple Intelligence images and most edits in a software update later this year.",
+      "Apple labels AI output in metadata. An independent forensic analysis found that Image Playground names itself in EXIF, and that photos edited with Clean Up get the IPTC credit “Apple Photos Clean Up” and the digital source type compositeWithTrainedAlgorithmicMedia, while camera model and GPS are dropped. Apple says selected tools add SynthID from iOS, iPadOS, macOS and visionOS 27.2. Older images are not automatically watermarked when you update; the editing tool and software version matter.",
     toolHeading: "Check an Apple Intelligence image",
     toolIntro: "Pick the file from the Files app to see Apple's labels. The Photos picker may convert it first.",
     layersTitle: "What Apple adds",
     layers: [
       { key: "c2pa", layer: "C2PA Content Credentials", status: "unknown", detail: "Apple has not documented C2PA for Image Playground or Clean Up.", action: "removed" },
       { key: "metadata", layer: "EXIF / XMP / IPTC label", status: "yes", detail: "Image Playground names itself in EXIF. Clean Up adds the credit “Apple Photos Clean Up” and compositeWithTrainedAlgorithmicMedia (independent analysis).", action: "removed" },
-      { key: "invisible", layer: "Invisible watermark", status: "announced", detail: "Apple says generated images and most edited images will carry SynthID after a software update later in 2026.", action: "not-removed" },
+      { key: "invisible", layer: "Invisible watermark", status: "varies", detail: "SynthID applies to images created or edited with the Apple Intelligence tools listed in Apple's support guide, starting with software version 27.2. An update alone does not watermark earlier files.", action: "not-removed" },
       { key: "visible", layer: "Visible watermark", status: "no", detail: "No visible mark. Photos shows “Modified with Clean Up” in the info panel.", action: "n/a" },
     ],
     sections: [
@@ -1141,7 +1155,7 @@ export const landingPages: LandingPageData[] = [
       {
         heading: "SynthID on Apple devices",
         body: [
-          "At WWDC in June 2026 Apple introduced a new Image Playground with a photorealistic model running on Private Cloud Compute, and said generated images and Apple Intelligence edits will include a hidden SynthID watermark. Its September 2026 announcement says the watermark arrives in a software update later this year. Once it ships, cleaning metadata will not stop Google's SynthID checks from recognizing these images.",
+          "Apple's support guide, published on 5 November 2026, lists SynthID support from iOS 27.2, iPadOS 27.2, macOS 27.2 and visionOS 27.2. It covers Clean Up, Extend and Spatial Reframing in Photos, plus Image Playground and Image Wand. Images made before updating do not gain that watermark unless you edit them with a listed tool. SynthID is a pixel-level signal, separate from the file metadata BlankAI removes.",
         ],
       },
     ],
@@ -1152,7 +1166,7 @@ export const landingPages: LandingPageData[] = [
       },
       {
         q: "Does Image Playground add a watermark?",
-        a: "Not yet. Apple has announced SynthID for a software update later in 2026.",
+        a: "Apple says Image Playground adds an invisible SynthID watermark starting with its 27.2 software releases. Older images are not automatically watermarked by an update. Metadata cleaning does not remove SynthID.",
       },
       {
         q: "Why is my photo's location missing after using Clean Up?",
@@ -1160,7 +1174,7 @@ export const landingPages: LandingPageData[] = [
       },
     ],
     sources: [
-      { label: "Apple Newsroom: Next generation of Apple Intelligence (September 2026)", href: "https://www.apple.com/ie/newsroom/2026/09/next-generation-of-apple-intelligence-available-today/" },
+      { label: "Apple Support: SynthID in Apple Intelligence (November 2026)", href: "https://support.apple.com/en-us/149520" },
       { label: "Apple Newsroom: Apple Intelligence at WWDC (June 2026)", href: "https://www.apple.com/newsroom/2026/06/apple-intelligence-brings-powerful-ai-capabilities-into-everyday-experiences/" },
       { label: "malwr4n6: Apple Intelligence photo forensics", href: "https://www.malwr4n6.com/post/apple-intelligence-photo-forensics" },
     ],
@@ -1525,6 +1539,7 @@ export const landingPages: LandingPageData[] = [
   // ── Format: PNG ───────────────────────────────────────────────────────────────
   {
     slug: "remove-metadata-from-png",
+    dateModifiedISO: "2026-11-12",
     kind: "format",
     name: "PNG metadata",
     title: "Remove Metadata from PNG Files (tEXt, iTXt, eXIf) | BlankAI",
@@ -1546,6 +1561,7 @@ export const landingPages: LandingPageData[] = [
       { layer: "iCCP, tIME", status: "varies", detail: "Color profile and last-modified time. The clean copy is sRGB.", action: "removed" },
     ],
     sections: [
+      {"heading": "See PNG text removal in a small example", "body": ["The guide provides an original and cleaned 32×32 PNG so you can compare text chunks and transparency locally."], "link": {"label": "Compare the PNG metadata example", "href": "/blog/stable-diffusion-metadata-guide"}},
       {
         heading: "Screenshots carry metadata too",
         body: [

@@ -3,7 +3,7 @@
  * Primary intent: "ai metadata remover" / "remove ai metadata" / "ai metadata cleaner".
  * Positioning: inspect, clean and verify image metadata, honestly scoped.
  */
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import {
   AlertCircle,
@@ -34,17 +34,17 @@ import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import ImagePreview from "@/components/ImagePreview";
 import RemovalScope from "@/components/RemovalScope";
-import MetadataRemoverTool, { REMOVER_PENDING_UPLOAD_EVENT } from "@/components/remover/MetadataRemoverTool";
 import { fetchPublicFile } from "@/lib/imagePreview";
-import { stashPendingRemoverFile } from "@/lib/pendingImageRoute";
+import { REMOVER_PENDING_UPLOAD_EVENT, stashPendingRemoverFile } from "@/lib/pendingImageRoute";
 import { trackEvent } from "@/lib/analytics";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { HUBS, landingPages } from "@/data/landingPages";
 import { EXTENSION_URL, REPO_URL, faqJsonLd, webAppJsonLd } from "@/lib/site";
 
 const HOME_SAMPLE_PATH = "/sample.HEIC";
-const HOME_SAMPLE_PREVIEW_PATH = "/sample.jpg";
+const HOME_SAMPLE_PREVIEW_PATH = "/images/previews/sample-480.webp";
 const HOME_UPLOAD_HASH = "#upload";
+const MetadataRemoverTool = lazy(() => import("@/components/remover/MetadataRemoverTool"));
 
 function scrollToUploadSection(behavior: ScrollBehavior = "smooth") {
   const uploadSection = document.getElementById("upload");
@@ -116,9 +116,9 @@ function FAQItem({ q, a }: { q: string; a: string }) {
   );
 }
 
-const HOME_TITLE = "AI Metadata Remover: Remove AI Metadata from Photos | BlankAI";
+const HOME_TITLE = "AI Metadata Remover – Free, No Upload | BlankAI";
 const HOME_DESCRIPTION =
-  "Free AI metadata remover and cleaner. See and remove EXIF, GPS, C2PA Content Credentials and AI prompts from images in your browser. No upload, output verified.";
+  "Remove EXIF, GPS, AI prompts and C2PA metadata from photos locally in your browser. Free batch cleaning, no uploads, with a scan to verify the result.";
 
 const FAQS = [
   {
@@ -147,7 +147,7 @@ const FAQS = [
   },
   {
     q: "Is removing AI metadata legal?",
-    a: "Removing metadata from your own files is generally legal in the US and EU; current rules place duties on AI providers and large platforms rather than individuals. China's labeling measures prohibit removing AI labels, and some generators' terms forbid removing provenance data. This is general information, not legal advice.",
+    a: "It depends on your location, the information being removed and how you use the file. Removing personal details such as GPS is different from removing AI-origin or copyright information. Check applicable law, the generator's terms and the platform's disclosure rules. Cleaning metadata does not cancel a disclosure duty or make an AI-generated image human-made. This is general information, not legal advice.",
   },
   {
     q: "Why is there no GPS data when I pick photos from my iPhone's library?",
@@ -164,7 +164,7 @@ export default function Home() {
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
     canonical: "/",
-    ogTitle: "BlankAI: AI Metadata Remover",
+    ogTitle: HOME_TITLE,
     jsonLd: [
       webAppJsonLd({
         name: "BlankAI AI Metadata Remover",
@@ -397,6 +397,9 @@ export default function Home() {
                 <div className="aspect-[4/5] overflow-hidden rounded-2xl border border-border/50 bg-muted/20">
                   <ImagePreview
                     src={HOME_SAMPLE_PREVIEW_PATH}
+                    srcSet="/images/previews/sample-480.webp 480w, /images/previews/sample-960.webp 960w"
+                    sizes="(min-width: 1024px) 350px, (min-width: 768px) 702px, calc(100vw - 66px)"
+                    loading="lazy"
                     alt="Sample iPhone photo used to demonstrate metadata removal"
                     showExifAction={false}
                     className="h-full w-full"
@@ -498,7 +501,9 @@ export default function Home() {
               ))}
             </div>
           </div>
-          <MetadataRemoverTool page="home" />
+          <Suspense fallback={<div role="status" className="min-h-80 grid place-items-center text-muted-foreground">Loading metadata tool…</div>}>
+            <MetadataRemoverTool page="home" />
+          </Suspense>
           <div className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground">
             <Lock className="w-3 h-3 text-cyan" />
             <span>Your images never leave your device. All processing happens in your browser.</span>

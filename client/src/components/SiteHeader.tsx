@@ -325,7 +325,9 @@ export default function SiteHeader({
 
       {/* Mobile drawer */}
       <div
-        className={`fixed top-16 left-0 right-0 z-40 md:hidden border-b border-border bg-background/98 backdrop-blur-md transition-all duration-300 ease-out ${
+        inert={!open}
+        aria-hidden={!open}
+        className={`fixed top-16 left-0 right-0 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain md:hidden border-b border-border bg-background/98 backdrop-blur-md transition-all duration-300 ease-out ${
           open
             ? "opacity-100 translate-y-0"
             : "opacity-0 -translate-y-2 pointer-events-none"

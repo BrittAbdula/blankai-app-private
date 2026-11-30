@@ -2,7 +2,7 @@
  * MetadataRemoverTool: the browser-only metadata cleaner used on the home page
  * and on every landing page. Files never leave the device.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -15,22 +15,20 @@ import {
   Zap,
 } from "lucide-react";
 import ImagePreview from "@/components/ImagePreview";
-import MetadataViewerPanel from "@/components/MetadataViewerPanel";
-import ProcessingResults from "@/components/remover/ProcessingResults";
 import {
   processImages,
   type OutputFormat,
   type ProcessedImageResult,
 } from "@/lib/imageProcessor";
-import { extractExif, type ExifResult } from "@/lib/exifReader";
+import type { ExifResult } from "@/lib/exifReader";
 import { scanMetadata, type MetadataScan } from "@/lib/metadataScan";
 import ProvenanceSummary from "@/components/ProvenanceSummary";
 import { createImagePreviewDataUrl, isPreviewableImageFile } from "@/lib/imagePreview";
-import { takePendingRemoverFile } from "@/lib/pendingImageRoute";
+import { REMOVER_PENDING_UPLOAD_EVENT, takePendingRemoverFile } from "@/lib/pendingImageRoute";
 import { trackEvent } from "@/lib/analytics";
 
-/** Dispatch this event after stashing a file to load it into a mounted tool. */
-export const REMOVER_PENDING_UPLOAD_EVENT = "blankai-home-pending-upload";
+const MetadataViewerPanel = lazy(() => import("@/components/MetadataViewerPanel"));
+const ProcessingResults = lazy(() => import("@/components/remover/ProcessingResults"));
 
 type Stage = "idle" | "staged" | "processing" | "done" | "error";
 
@@ -131,7 +129,8 @@ export default function MetadataRemoverTool({
     setSingleFileMetadataLoading(true);
     setSingleFileMetadataError(null);
 
-    void extractExif(files[0])
+    void import("@/lib/exifReader")
+      .then(({ extractExif }) => extractExif(files[0]))
       .then(result => {
         if (cancelled) return;
         setSingleFileMetadata(result);
@@ -574,14 +573,16 @@ export default function MetadataRemoverTool({
 
           {files.length === 1 && (
             singleFileMetadata ? (
-              <MetadataViewerPanel
-                result={singleFileMetadata}
-                previewUrl={filePreviews[0] ?? null}
-                groups={singleFileMetadata.groups}
-                stickyToolbar
-                containerIdPrefix="home-metadata"
-                stickyBaseOffset={64}
-              />
+              <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">Loading metadata viewer…</p>}>
+                <MetadataViewerPanel
+                  result={singleFileMetadata}
+                  previewUrl={filePreviews[0] ?? null}
+                  groups={singleFileMetadata.groups}
+                  stickyToolbar
+                  containerIdPrefix="home-metadata"
+                  stickyBaseOffset={64}
+                />
+              </Suspense>
             ) : (
               <div className="rounded-2xl border border-border/40 bg-navy-800/45 px-5 py-8 text-center">
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-cyan/25 bg-cyan/10">
@@ -827,12 +828,14 @@ export default function MetadataRemoverTool({
       {/* STAGE: DONE — Results */}
       {/* ──────────────────────────────────────────────────────────────────────────────────────────────────── */}
       {stage === "done" && results.length > 0 && (
-        <ProcessingResults
-          results={results}
-          filePreviews={filePreviews}
-          onReset={reset}
-          page={page}
-        />
+        <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">Loading results…</p>}>
+          <ProcessingResults
+            results={results}
+            filePreviews={filePreviews}
+            onReset={reset}
+            page={page}
+          />
+        </Suspense>
       )}
     </div>
   );

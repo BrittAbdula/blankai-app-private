@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils";
 
 interface ImagePreviewProps {
   src?: string | null;
+  srcSet?: string;
+  sizes?: string;
+  loading?: "eager" | "lazy";
   alt: string;
   file?: File | null;
   showExifAction?: boolean;
@@ -18,6 +21,9 @@ interface ImagePreviewProps {
 
 export default function ImagePreview({
   src,
+  srcSet,
+  sizes,
+  loading,
   alt,
   file,
   showExifAction = Boolean(file),
@@ -94,6 +100,9 @@ export default function ImagePreview({
       {src && !hasError ? (
         <img
           src={src}
+          srcSet={srcSet}
+          sizes={sizes}
+          loading={loading}
           alt={alt}
           className={cn(
             "h-full w-full object-cover transition-transform duration-300 group-hover/preview:scale-[1.02]",

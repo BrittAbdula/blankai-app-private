@@ -1,3 +1,11 @@
 # Every route is prerendered to /<route>.html, which Cloudflare Pages serves at
 # /<route>. Unknown paths fall through to /404.html with a real 404 status.
 # (The old "/* /index.html 200" SPA fallback returned 200 for every URL.)
+
+# Known historical entry points; redirect directly to the canonical destination.
+/blog/midjourney-metadata-what-is-embedded-and-how-to-remove-it https://blankai.app/blog/midjourney-metadata-removal 301
+/blog/midjourney-metadata-what-is-embedded-and-how-to-remove-it/ https://blankai.app/blog/midjourney-metadata-removal 301
+/remove-ai-metadata https://blankai.app/ 301
+/remove-ai-metadata/ https://blankai.app/ 301
+/remove-chatgpt-images https://blankai.app/remove-metadata-from-chatgpt-images 301
+/remove-chatgpt-images/ https://blankai.app/remove-metadata-from-chatgpt-images 301

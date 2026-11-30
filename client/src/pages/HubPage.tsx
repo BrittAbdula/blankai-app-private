@@ -23,6 +23,7 @@ import {
   absoluteUrl,
   breadcrumbJsonLd,
   faqJsonLd,
+  formatContentDate,
 } from "@/lib/site";
 
 const STATUS_TEXT: Record<LayerStatus, string> = {
@@ -84,7 +85,7 @@ export default function HubPage({ hubKey }: { hubKey: HubKey }) {
         url: absoluteUrl(hub.path),
         name: hub.title,
         description: hub.description,
-        dateModified: CONTENT_REVIEWED_ISO,
+        dateModified: hub.dateModifiedISO ?? CONTENT_REVIEWED_ISO,
         isPartOf: { "@type": "WebSite", name: SITE_NAME, url: absoluteUrl("/") },
         hasPart: pages.map((p) => ({ "@type": "WebPage", name: p.h1, url: absoluteUrl(`/${p.slug}`) })),
       },
@@ -109,8 +110,8 @@ export default function HubPage({ hubKey }: { hubKey: HubKey }) {
               <h1 className="font-display text-4xl font-black leading-tight text-foreground md:text-5xl">{hub.h1}</h1>
               <p className="mt-5 text-lg leading-8 text-muted-foreground">{hub.intro}</p>
               <p className="mt-5 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <CalendarCheck className="w-3.5 h-3.5 text-cyan" /> Reviewed{" "}
-                <time dateTime={CONTENT_REVIEWED_ISO}>{CONTENT_REVIEWED_LABEL}</time>
+                <CalendarCheck className="w-3.5 h-3.5 text-cyan" /> {hub.dateModifiedISO ? "Updated" : "Reviewed"}{" "}
+                <time dateTime={hub.dateModifiedISO ?? CONTENT_REVIEWED_ISO}>{hub.dateModifiedISO ? formatContentDate(hub.dateModifiedISO) : CONTENT_REVIEWED_LABEL}</time>
               </p>
             </div>
           </div>
@@ -191,6 +192,7 @@ export default function HubPage({ hubKey }: { hubKey: HubKey }) {
                 {section.body.map((paragraph, i) => (
                   <p key={i}>{paragraph}</p>
                 ))}
+                {section.link && <p><Link href={section.link.href} className="text-cyan underline underline-offset-4 hover:text-foreground">{section.link.label}</Link></p>}
               </div>
             </div>
           ))}

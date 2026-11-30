@@ -20,6 +20,14 @@ export default defineConfig(({ command }) => ({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Keep shared icons in one request instead of many sub-kilobyte chunks.
+        manualChunks(id) {
+          if (id.includes("/node_modules/lucide-react/")) return "icons";
+        },
+      },
+    },
   },
   server: {
     port: 3000,

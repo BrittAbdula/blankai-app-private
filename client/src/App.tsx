@@ -1,21 +1,23 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import BackToTopButton from "@/components/BackToTopButton";
-import NotFound from "@/pages/NotFound";
+import { lazy, Suspense } from "react";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { HUBS, landingPages, type HubKey } from "./data/landingPages";
 import Home from "./pages/Home";
-import ScreenshotRedactor from "./pages/ScreenshotRedactor";
-import ImageDiff from "./pages/ImageDiff";
-import PrivacyPolicy from "./pages/PrivacyPolicy";
-import TermsOfService from "./pages/TermsOfService";
 import Blog from "./pages/Blog";
 import BlogPost from "./pages/BlogPost";
-import ExifViewer from "./pages/ExifViewer";
-import LandingPage from "./pages/LandingPage";
-import HubPage from "./pages/HubPage";
-import { HUBS, landingPages, type HubKey } from "./data/landingPages";
+
+const ScreenshotRedactor = lazy(() => import("./pages/ScreenshotRedactor"));
+const ImageDiff = lazy(() => import("./pages/ImageDiff"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const TermsOfService = lazy(() => import("./pages/TermsOfService"));
+const ExifViewer = lazy(() => import("./pages/ExifViewer"));
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+const HubPage = lazy(() => import("./pages/HubPage"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 function Router() {
   return (
@@ -49,7 +51,9 @@ function App() {
       <ThemeProvider defaultTheme="dark">
         <TooltipProvider>
           <Toaster />
-          <Router />
+          <Suspense fallback={<div role="status" className="min-h-screen bg-background px-6 py-32 text-center text-muted-foreground">Loading page…</div>}>
+            <Router />
+          </Suspense>
           <BackToTopButton />
         </TooltipProvider>
       </ThemeProvider>

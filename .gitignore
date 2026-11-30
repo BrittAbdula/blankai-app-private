@@ -111,6 +111,9 @@ temp/
 # web-ext
 extension/web-ext-artifacts/
 
+# Local SEO audit evidence
+.seo-cache/
+
 # Generated local inference runtime assets
 client/public/privacy-assets/
 

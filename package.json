@@ -11,6 +11,7 @@
     "check": "tsc --noEmit",
     "test": "vitest run --root . tests",
     "test:browser": "node tests/imageProcessor.browser.mjs",
+    "test:seo": "node tests/seo.browser.mjs",
     "format": "prettier --write .",
     "cf:build": "node scripts/prepare-privacy-assets.mjs && vite build && tsx scripts/prerender.ts",
     "cf:deploy": "pnpm run cf:build && wrangler pages deploy dist/public --project-name blankai-app --branch main",

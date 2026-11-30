@@ -12,6 +12,12 @@ export const SUPPORT_EMAIL = "support@blankai.app";
 export const CONTENT_REVIEWED_ISO = "2026-09-25";
 export const CONTENT_REVIEWED_LABEL = "September 25, 2026";
 
+export function formatContentDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
+  });
+}
+
 export function absoluteUrl(path: string): string {
   if (/^https?:\/\//.test(path)) return path;
   if (path === "/" || path === "") return `${SITE_URL}/`;

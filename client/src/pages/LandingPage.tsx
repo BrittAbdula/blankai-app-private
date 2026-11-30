@@ -34,6 +34,7 @@ import {
   absoluteUrl,
   breadcrumbJsonLd,
   faqJsonLd,
+  formatContentDate,
   webAppJsonLd,
 } from "@/lib/site";
 import { trackEvent } from "@/lib/analytics";
@@ -46,11 +47,11 @@ const STATUS_UI: Record<LayerStatus, { label: string; className: string }> = {
   announced: { label: "Announced", className: "text-amber-200" },
 };
 
-function ActionCell({ action }: { action: LayerRow["action"] }) {
+function ActionCell({ action, status }: Pick<LayerRow, "action" | "status">) {
   if (action === "removed")
     return (
       <span className="inline-flex items-center gap-1.5 text-green-400 font-medium whitespace-nowrap">
-        <CheckCircle2 className="w-4 h-4" /> Removed
+        <CheckCircle2 className="w-4 h-4" /> {status === "unknown" ? "Removed if present" : "Removed"}
       </span>
     );
   if (action === "not-removed")
@@ -61,7 +62,7 @@ function ActionCell({ action }: { action: LayerRow["action"] }) {
     );
   return (
     <span className="inline-flex items-center gap-1.5 text-muted-foreground whitespace-nowrap">
-      <MinusCircle className="w-4 h-4" /> Nothing to remove
+      <MinusCircle className="w-4 h-4" /> {status === "unknown" ? "Not documented" : "Nothing to remove"}
     </span>
   );
 }
@@ -71,6 +72,10 @@ export default function LandingPage({ slug }: { slug: string }) {
   if (!page) throw new Error(`Unknown landing page: ${slug}`);
   const path = `/${page.slug}`;
   const hub = page.hub ? HUBS[page.hub] : undefined;
+  const modifiedISO = page.dateModifiedISO ?? CONTENT_REVIEWED_ISO;
+  const modifiedLabel = page.dateModifiedISO
+    ? formatContentDate(page.dateModifiedISO)
+    : CONTENT_REVIEWED_LABEL;
 
   const crumbs = [
     { name: "Home", path: "/" },
@@ -89,7 +94,7 @@ export default function LandingPage({ slug }: { slug: string }) {
         url: absoluteUrl(path),
         name: page.title,
         description: page.description,
-        dateModified: CONTENT_REVIEWED_ISO,
+        dateModified: modifiedISO,
         isPartOf: { "@type": "WebSite", name: SITE_NAME, url: absoluteUrl("/") },
       },
       webAppJsonLd({ name: `${SITE_NAME}: ${page.h1}`, path, description: page.description }),
@@ -133,8 +138,8 @@ export default function LandingPage({ slug }: { slug: string }) {
                   <Lock className="w-3.5 h-3.5 text-cyan" /> Runs in your browser. Nothing is uploaded.
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CalendarCheck className="w-3.5 h-3.5 text-cyan" /> Reviewed{" "}
-                  <time dateTime={CONTENT_REVIEWED_ISO}>{CONTENT_REVIEWED_LABEL}</time>
+                  <CalendarCheck className="w-3.5 h-3.5 text-cyan" /> {page.dateModifiedISO ? "Updated" : "Reviewed"}{" "}
+                  <time dateTime={modifiedISO}>{modifiedLabel}</time>
                 </span>
               </div>
             </div>
@@ -170,7 +175,7 @@ export default function LandingPage({ slug }: { slug: string }) {
                       <td className={`p-4 whitespace-nowrap ${STATUS_UI[row.status].className}`}>{STATUS_UI[row.status].label}</td>
                       <td className="p-4 text-muted-foreground leading-relaxed">{row.detail}</td>
                       <td className="p-4">
-                        <ActionCell action={row.action} />
+                        <ActionCell action={row.action} status={row.status} />
                       </td>
                     </tr>
                   ))}
@@ -191,6 +196,7 @@ export default function LandingPage({ slug }: { slug: string }) {
                     {section.body.map((paragraph, i) => (
                       <p key={i}>{paragraph}</p>
                     ))}
+                    {section.link && <p><Link href={section.link.href} className="text-cyan underline underline-offset-4 hover:text-foreground">{section.link.label}</Link></p>}
                   </div>
                   {section.bullets && (
                     <ul className="mt-4 space-y-2">

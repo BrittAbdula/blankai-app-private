@@ -6,15 +6,15 @@
 
     <!-- Default meta. Every route overrides these at render time and the
          prerender step bakes the route's own values into its HTML file. -->
-    <title>AI Metadata Remover: Remove AI Metadata from Photos | BlankAI</title>
-    <meta name="description" content="Free AI metadata remover and cleaner. See and remove EXIF, GPS, C2PA Content Credentials and AI prompts from images in your browser. No upload, output verified." />
+    <title>AI Metadata Remover – Free, No Upload | BlankAI</title>
+    <meta name="description" content="Remove EXIF, GPS, AI prompts and C2PA metadata from photos locally in your browser. Free batch cleaning, no uploads, with a scan to verify the result." />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <link rel="canonical" href="https://blankai.app/" />
 
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://blankai.app/" />
-    <meta property="og:title" content="BlankAI: AI Metadata Remover" />
-    <meta property="og:description" content="Free AI metadata remover and cleaner. See and remove EXIF, GPS, C2PA Content Credentials and AI prompts from images in your browser. No upload, output verified." />
+    <meta property="og:title" content="AI Metadata Remover – Free, No Upload | BlankAI" />
+    <meta property="og:description" content="Remove EXIF, GPS, AI prompts and C2PA metadata from photos locally in your browser. Free batch cleaning, no uploads, with a scan to verify the result." />
     <meta property="og:image" content="https://blankai.app/images/og-blankai.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -23,8 +23,8 @@
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@blankaiapp" />
-    <meta name="twitter:title" content="BlankAI: AI Metadata Remover" />
-    <meta name="twitter:description" content="Free AI metadata remover and cleaner. See and remove EXIF, GPS, C2PA Content Credentials and AI prompts from images in your browser. No upload, output verified." />
+    <meta name="twitter:title" content="AI Metadata Remover – Free, No Upload | BlankAI" />
+    <meta name="twitter:description" content="Remove EXIF, GPS, AI prompts and C2PA metadata from photos locally in your browser. Free batch cleaning, no uploads, with a scan to verify the result." />
     <meta name="twitter:image" content="https://blankai.app/images/og-blankai.png" />
 
     <!-- Favicon & PWA -->
@@ -37,10 +37,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="BlankAI" />
 
-    <!-- Fonts: Space Grotesk + Inter + JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <!-- The two primary text fonts are local; monospace loads only when used. -->
+    <link rel="preload" href="/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     <!-- Site-wide structured data. Page-specific JSON-LD is added per route. -->
     <script type="application/ld+json">
@@ -73,13 +72,25 @@
     </script>
 
     <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8XX6BPB99M"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
 
       gtag('config', 'G-8XX6BPB99M');
+      function loadGoogleTag() {
+        var script = document.createElement('script');
+        script.async = true;
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=G-8XX6BPB99M';
+        document.head.appendChild(script);
+      }
+      if (location.pathname === '/') {
+        window.addEventListener('load', function () {
+          setTimeout(loadGoogleTag, 2000);
+        }, { once: true });
+      } else {
+        loadGoogleTag();
+      }
     </script>
   </head>
 

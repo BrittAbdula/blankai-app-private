@@ -56,7 +56,7 @@ function buildAppleMapsUrl(lat: number, lon: number) {
 }
 
 const HERO_SAMPLE_PATH = "/sample.HEIC";
-const HERO_SAMPLE_PREVIEW_PATH = "/sample.jpg";
+const HERO_SAMPLE_PREVIEW_PATH = "/images/previews/sample-480.webp";
 
 function downloadDataUrl(dataUrl: string, fileName: string) {
   const link = document.createElement("a");
@@ -134,7 +134,7 @@ export default function ExifViewer() {
 
   // Add structured data for this tool page
   useEffect(() => {
-    const script = document.createElement("script");
+    const script = document.getElementById("exif-viewer-sd") as HTMLScriptElement | null ?? document.createElement("script");
     script.type = "application/ld+json";
     script.id = "exif-viewer-sd";
     script.textContent = JSON.stringify({
@@ -193,7 +193,7 @@ export default function ExifViewer() {
       ]
     });
     document.head.appendChild(script);
-    return () => { document.getElementById("exif-viewer-sd")?.remove(); };
+    return () => { script.remove(); };
   }, []);
 
   const [result, setResult] = useState<ExifResult | null>(null);
@@ -771,6 +771,8 @@ export default function ExifViewer() {
                 <div className="aspect-[4/5] overflow-hidden rounded-2xl border border-border/50 bg-muted/20">
                   <ImagePreview
                     src={HERO_SAMPLE_PREVIEW_PATH}
+                    srcSet="/images/previews/sample-480.webp 480w, /images/previews/sample-960.webp 960w"
+                    sizes="(min-width: 1024px) 350px, (min-width: 768px) 702px, calc(100vw - 66px)"
                     alt="Bundled sample preview"
                     showExifAction={false}
                     className="h-full w-full"

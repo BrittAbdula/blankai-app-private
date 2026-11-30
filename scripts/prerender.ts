@@ -50,13 +50,13 @@ function buildRoutes(): RouteSpec[] {
   ): RouteSpec => ({ path: p, out: outFile(p), lastmod, changefreq, priority, sitemap: true });
 
   const routes: RouteSpec[] = [
-    r("/", 1.0, "weekly"),
+    r("/", 1.0, "weekly", "2026-11-12"),
     r("/exif-viewer", 0.8),
     r("/image-diff", 0.7),
     r("/screenshot-redactor", 0.8, "monthly", "2026-11-12"),
-    ...Object.values(HUBS).map((hub) => r(hub.path, 0.8)),
-    ...landingPages.map((page) => r(`/${page.slug}`, page.kind === "core" ? 0.9 : 0.8)),
-    r("/blog", 0.7, "weekly"),
+    ...Object.values(HUBS).map((hub) => r(hub.path, 0.8, "monthly", hub.dateModifiedISO)),
+    ...landingPages.map((page) => r(`/${page.slug}`, page.kind === "core" ? 0.9 : 0.8, "monthly", page.dateModifiedISO)),
+    r("/blog", 0.7, "weekly", blogPosts.map((post) => post.dateModifiedISO ?? post.dateISO).sort().at(-1)),
     ...blogPosts.map((post) => r(`/blog/${post.slug}`, 0.6, "monthly", post.dateModifiedISO ?? post.dateISO)),
     r("/privacy", 0.2, "yearly", "2026-11-12"),
     r("/terms", 0.2, "yearly", "2026-09-25"),
@@ -144,7 +144,7 @@ function llmsTxt(): string {
     "> BlankAI is a free, browser-only tool to inspect, clean and verify image metadata. It removes EXIF, GPS, XMP, IPTC, C2PA Content Credentials and PNG text chunks from JPG, PNG, WebP, AVIF and HEIC files without uploading them, then re-scans the output to confirm nothing carried over.",
     "",
     "Important limits, stated plainly:",
-    "- BlankAI removes file metadata only. It does not remove invisible pixel watermarks such as Google's SynthID (used by Google, OpenAI and Apple), Meta's watermark, or visible logos.",
+    "- BlankAI removes file metadata only. It does not remove invisible pixel watermarks such as SynthID, including those added by supported Apple Intelligence tools, Meta's watermark, or visible logos.",
     "- Removing metadata does not change a platform's disclosure rules for AI-generated content.",
     "- Some generators' terms and some laws (for example China's AI labeling measures) prohibit removing AI labels from generated content. Users are responsible for how they use cleaned files.",
     "",
@@ -242,8 +242,16 @@ async function main() {
 
       await page.evaluate(() => {
         document.documentElement.setAttribute("data-prerendered", "true");
+        document.querySelector('script[src^="https://www.googletagmanager.com/gtag/js"]')?.remove();
       });
-      const html = `<!doctype html>\n${await page.evaluate(() => document.documentElement.outerHTML)}`;
+      let html = `<!doctype html>\n${await page.evaluate(() => document.documentElement.outerHTML)}`;
+      if (route.path === "/") {
+        // Deliver the homepage styles with its prerendered markup, without a CSS round trip.
+        const stylesheet = html.match(/<link rel="stylesheet"[^>]*href="(\/assets\/[^"]+\.css)"[^>]*>/);
+        if (!stylesheet) throw new Error("Homepage stylesheet missing from prerender");
+        const css = await readFile(path.join(DIST, stylesheet[1]), "utf8");
+        html = html.replace(stylesheet[0], () => `<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`);
+      }
       await page.close();
 
       const expectedCanonical = route.path === "/" ? `${SITE}/` : `${SITE}${route.path}`;
