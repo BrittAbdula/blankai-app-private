@@ -455,6 +455,9 @@ export default function Home() {
             <a href="#upload" className="px-3 py-1.5 rounded-full bg-cyan/10 border border-cyan/20 text-cyan font-medium hover:bg-cyan/15 transition-colors">
               AI Metadata Remover
             </a>
+            <Link href="/ai-info-remover" className="px-3 py-1.5 rounded-full border border-border hover:border-cyan/30 hover:text-cyan transition-colors">
+              AI Info Remover
+            </Link>
             <Link href="/exif-viewer" className="px-3 py-1.5 rounded-full border border-border hover:border-cyan/30 hover:text-cyan transition-colors">
               EXIF Viewer
             </Link>

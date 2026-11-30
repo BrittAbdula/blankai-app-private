@@ -112,6 +112,51 @@ try {
   assert.ok(requests.some(url => /\/ProcessingResults-/.test(url)), 'results loaded on demand');
   console.log('PASS: upload, lazy metadata/results, clean output re-scan and JPEG download');
 
+  // Compare a real marked PNG with its downloaded copy through the label tool.
+  const labelToolUrl = origin + '/ai-info-remover';
+  assert.ok(urls.some(url => new URL(url).pathname === '/ai-info-remover'), 'label tool in sitemap');
+  await page.goto(labelToolUrl, { waitUntil: 'networkidle0' });
+  const signalTable = 'table[aria-label="Embedded label signals"]';
+  await page.click('::-p-text(Try sample photo)');
+  await page.waitForFunction(selector =>
+    document.querySelector(selector)?.textContent.includes('compositeWithTrainedAlgorithmicMedia'), {}, signalTable);
+  const labelInput = await page.waitForSelector('#label-photo');
+  await labelInput.uploadFile(path.resolve('client/public/examples/png-metadata-demo.png'));
+  const workflowRow = () => page.$eval(signalTable, table => {
+    const row = [...table.rows].find(row => row.cells[0].textContent.includes('AI tool or workflow'));
+    return [...row.cells].map(cell => cell.textContent.trim());
+  });
+  await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('ComfyUI'), {}, signalTable);
+  assert.match((await workflowRow())[1], /ComfyUI/i);
+  await page.select('select', 'linkedin');
+  await page.waitForFunction(() => [...document.querySelectorAll('h3')].some(h => h.textContent.includes('LinkedIn')));
+  assert.match((await workflowRow())[1], /ComfyUI/i, 'changing platform preserves the original scan');
+  await page.click('::-p-aria(Create clean copy[role="button"])');
+  const download = await page.waitForSelector('a[download]');
+  const result = await workflowRow();
+  assert.match(result[1], /ComfyUI/i);
+  assert.equal(result[2], 'Not found', 'cleaned workflow field');
+  const cleanedPath = path.join(downloads, await download.evaluate(link => link.download));
+  await download.click();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'clean comparison fits a narrow viewport');
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (await access(cleanedPath).then(() => true, () => false)) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.equal((await readFile(cleanedPath)).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+
+  const [chooser] = await Promise.all([
+    page.waitForFileChooser(),
+    page.click('::-p-aria(Choose another photo[role="button"])'),
+  ]);
+  await chooser.accept([cleanedPath]);
+  await page.waitForFunction(selector => {
+    const row = document.querySelector(selector)?.querySelector('tbody tr');
+    return row?.cells.length === 2 && row.cells[1].textContent.trim() === 'Not found';
+  }, {}, signalTable);
+  assert.deepEqual(await workflowRow(), ['AI tool or workflow', 'Not found'], 'fresh scan of downloaded PNG');
+  console.log('PASS: mobile label tool, platform switch, marked PNG, comparison and downloaded clean copy');
+
   await page.setViewport({ width: 1440, height: 1000 });
   await page.goto(`${origin}/exif-viewer`, { waitUntil: 'networkidle0' });
   assert.equal(await page.$$eval('#exif-viewer-sd', nodes => nodes.length), 1);

@@ -109,6 +109,13 @@ export default function HubPage({ hubKey }: { hubKey: HubKey }) {
               </p>
               <h1 className="font-display text-4xl font-black leading-tight text-foreground md:text-5xl">{hub.h1}</h1>
               <p className="mt-5 text-lg leading-8 text-muted-foreground">{hub.intro}</p>
+              {hubKey === "platforms" && (
+                <div className="mt-4">
+                  <Link href="/ai-info-remover" className="inline-flex items-center gap-2 font-medium text-cyan hover:underline">
+                    Check your photo for AI label signals <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
               <p className="mt-5 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                 <CalendarCheck className="w-3.5 h-3.5 text-cyan" /> {hub.dateModifiedISO ? "Updated" : "Reviewed"}{" "}
                 <time dateTime={hub.dateModifiedISO ?? CONTENT_REVIEWED_ISO}>{hub.dateModifiedISO ? formatContentDate(hub.dateModifiedISO) : CONTENT_REVIEWED_LABEL}</time>

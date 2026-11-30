@@ -550,7 +550,12 @@ function scanPng(bytes: Uint8Array, c: Collector) {
         if (translated >= 0 && translated < end) {
           p = translated + 1;
           value = utf8.decode(bytes.subarray(p, Math.min(end, p + 200000)));
+        } else {
+          c.status = "partial";
         }
+      } else {
+        // The keyword is readable, but the compressed text may contain more signals.
+        c.status = "partial";
       }
       if (keyword === "XML:com.adobe.xmp") {
         if (value) c.addXmp(value);

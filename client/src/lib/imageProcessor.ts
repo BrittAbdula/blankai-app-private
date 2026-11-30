@@ -54,6 +54,7 @@ export interface ProcessedImageResult {
   /** Metadata found in the original file (and therefore not in the output). */
   found: MetadataFinding[];
   hints: ProvenanceHints;
+  outputHints: ProvenanceHints;
   /** True when the output re-scan found no identifying metadata. */
   outputVerified: boolean;
   inputScanStatus: ScanStatus;
@@ -237,6 +238,7 @@ export async function processImage(
     height,
     found: scanBefore.findings,
     hints: scanBefore.hints,
+    outputHints: scanAfter.hints,
     inputScanStatus: scanBefore.status,
     outputScanStatus: scanAfter.status,
     outputVerified: scanAfter.status === "complete" && residual.length === 0,

@@ -11,6 +11,7 @@ import Blog from "./pages/Blog";
 import BlogPost from "./pages/BlogPost";
 
 const ScreenshotRedactor = lazy(() => import("./pages/ScreenshotRedactor"));
+const AiInfoRemover = lazy(() => import("./pages/AiInfoRemover"));
 const ImageDiff = lazy(() => import("./pages/ImageDiff"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
@@ -23,6 +24,7 @@ function Router() {
   return (
     <Switch>
       <Route path={"/"} component={Home} />
+      <Route path={"/ai-info-remover"} component={AiInfoRemover} />
       <Route path={"/screenshot-redactor"} component={ScreenshotRedactor} />
       <Route path={"/image-diff"} component={ImageDiff} />
       <Route path={"/exif-viewer"} component={ExifViewer} />

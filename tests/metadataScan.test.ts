@@ -1,3 +1,4 @@
+import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { scanMetadata } from "../client/src/lib/metadataScan";
 const text = (s: string) => new TextEncoder().encode(s);
@@ -10,6 +11,8 @@ const segment = (payload: Uint8Array) => join(new Uint8Array([255,235,(payload.l
 const jpeg = (...payloads: Uint8Array[]) => join(new Uint8Array([255,216]), ...payloads.map(segment), new Uint8Array([255,217]));
 const packet = (payload: Uint8Array, seq = 1) => join(text("JP"),new Uint8Array([0,1]),u32(seq),payload);
 const scan = (bytes: Uint8Array) => scanMetadata(new Blob([bytes]));
+const pngChunk = (type: string, data: Uint8Array) => join(u32(data.length), text(type), data, new Uint8Array(4));
+const png = (type: string, payload: Uint8Array) => join(new Uint8Array([137,80,78,71,13,10,26,10]), pngChunk(type, payload), pngChunk("IEND", new Uint8Array()));
 
 describe("metadata scan states and provenance", () => {
   it("does not report unknown files as successfully scanned", async () => {
@@ -59,10 +62,23 @@ describe("metadata scan states and provenance", () => {
     expect(result.findings.some(f => f.id === "exif")).toBe(true);
   });
   it("distinguishes C2PA stores from arbitrary PNG provenance payloads", async () => {
-    const chunk = (type: string, data: Uint8Array) => join(u32(data.length), text(type), data, new Uint8Array(4));
-    const png = (payload: Uint8Array) => join(new Uint8Array([137,80,78,71,13,10,26,10]), chunk("caBX", payload), chunk("IEND", new Uint8Array()));
-    expect((await scan(png(store()))).hints.c2pa).toBe(true);
-    expect((await scan(png(text("c2pa jumb")))).hints.c2pa).toBe(false);
+    expect((await scan(png("caBX", store()))).hints.c2pa).toBe(true);
+    expect((await scan(png("caBX", text("c2pa jumb")))).hints.c2pa).toBe(false);
+  });
+  it.each([
+    ["zTXt", "Comment\0\0", "png-text"],
+    ["iTXt", "XML:com.adobe.xmp\0\x01\0\0\0", "xmp"],
+  ])("marks unread compressed %s text partial and keeps its container finding", async (type, prefix, id) => {
+    const payload = join(text(prefix), deflateSync(text("trainedAlgorithmicMedia")));
+    const result = await scan(png(type, payload));
+    expect(result.status).toBe("partial");
+    expect(result.findings.some(f => f.id === id)).toBe(true);
+    expect(result.hints.aiSourceType).toBeUndefined();
+  });
+  it("still reads uncompressed iTXt source-type codes", async () => {
+    const result = await scan(png("iTXt", text("XML:com.adobe.xmp\0\0\0\0\0trainedAlgorithmicMedia")));
+    expect(result.status).toBe("complete");
+    expect(result.hints.aiSourceType).toBe("trainedAlgorithmicMedia");
   });
   it("keeps HEIF fallback coverage explicitly partial", async () => {
     expect((await scan(box("ftyp",join(text("heic"),new Uint8Array(4),text("heic"))))).status).toBe("partial");

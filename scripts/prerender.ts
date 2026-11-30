@@ -51,6 +51,7 @@ function buildRoutes(): RouteSpec[] {
 
   const routes: RouteSpec[] = [
     r("/", 1.0, "weekly", "2026-11-12"),
+    r("/ai-info-remover", 0.8, "monthly", "2026-11-29"),
     r("/exif-viewer", 0.8),
     r("/image-diff", 0.7),
     r("/screenshot-redactor", 0.8, "monthly", "2026-11-12"),
@@ -151,6 +152,7 @@ function llmsTxt(): string {
     "## Tools",
     "",
     `- [AI Metadata Remover](${SITE}/): Remove EXIF, GPS, XMP, IPTC, C2PA and PNG text metadata in the browser, with an output re-scan.`,
+    `- [AI Info Remover](${SITE}/ai-info-remover): Check a photo for embedded AI label signals, see what they mean for a social platform, and re-scan a clean copy.`,
     `- [EXIF Viewer](${SITE}/exif-viewer): Inspect GPS, camera, AI generation and provenance fields locally.`,
     `- [Screenshot Redactor](${SITE}/screenshot-redactor): Hide emails, phone numbers and faces locally, review areas and export a flattened PNG.`,
     `- [Image Diff](${SITE}/image-diff): Compare an original and a cleaned image pixel by pixel.`,
