@@ -119,7 +119,13 @@ try {
   const signalTable = 'table[aria-label="Embedded label signals"]';
   await page.click('::-p-text(Try sample photo)');
   await page.waitForFunction(selector =>
-    document.querySelector(selector)?.textContent.includes('compositeWithTrainedAlgorithmicMedia'), {}, signalTable);
+    document.querySelector(selector)?.textContent.includes('trainedAlgorithmicMedia'), {}, signalTable);
+  assert.ok(await page.$eval(signalTable, table => table.textContent.includes('Manifest present · mentions OpenAI')));
+  await page.click('::-p-aria(Create clean copy[role="button"])');
+  await page.waitForSelector('a[download]');
+  const sampleSignals = await page.$eval(signalTable, table =>
+    [...table.tBodies[0].rows].slice(0, 2).map(row => row.cells[2].textContent.trim()));
+  assert.deepEqual(sampleSignals, ['Not found', 'Not found']);
   const labelInput = await page.waitForSelector('#label-photo');
   await labelInput.uploadFile(path.resolve('client/public/examples/png-metadata-demo.png'));
   const workflowRow = () => page.$eval(signalTable, table => {

@@ -14,7 +14,7 @@ import { breadcrumbJsonLd, webAppJsonLd } from "@/lib/site";
 const path = "/ai-info-remover";
 const title = "AI Info Remover for Photos";
 const description = "Check a photo for embedded AI labels and Content Credentials. See what they mean for your platform, then clean a local copy and compare the results.";
-const samplePath = "/examples/ai-label-sample.jpg";
+const samplePath = "/examples/ai-label-crane.png";
 const primaryButton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg gradient-cyan px-5 py-2.5 text-sm font-semibold text-navy transition-opacity hover:opacity-90 disabled:opacity-60";
 
 export default function AiInfoRemover() {
@@ -141,11 +141,11 @@ export default function AiInfoRemover() {
                 <span className="text-sm text-muted-foreground">Or drop a JPG, PNG, WebP, HEIC or AVIF here</span>
               </button>
               <button type="button" disabled={busy === "scan"} onClick={() => void inspect(fetchPublicFile(samplePath))} className="group relative isolate flex min-h-36 items-end overflow-hidden rounded-xl border border-border text-left sm:min-h-56">
-                <img src={samplePath} alt="" width="480" height="360" className="absolute inset-0 -z-20 size-full object-cover" />
+                <img src="/examples/ai-label-crane-preview.webp" alt="" width="600" height="400" className="absolute inset-0 -z-20 size-full object-cover" />
                 <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/95 via-black/35 to-transparent" />
                 <span className="p-4 sm:p-5">
                   <span className="flex items-center gap-2 font-display text-lg font-semibold text-white">Try sample photo <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" /></span>
-                  <span className="mt-1 block text-xs text-white/85">Beach photo with an example AI source tag</span>
+                  <span className="mt-1 block text-xs text-white/85">AI-generated crane with OpenAI Content Credentials</span>
                 </span>
               </button>
             </div>
