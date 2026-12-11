@@ -188,9 +188,11 @@ export default function PrivacyPolicy() {
                 contents of any metadata. Google Analytics uses cookies to
                 distinguish visits; see Section 4. You can opt out with Google&apos;s
                 browser add-on at tools.google.com/dlpage/gaoptout or by blocking
-                cookies for this site. If we enable an additional
-                privacy-focused analytics service in the future, it will be
-                listed in Section 5.
+                cookies for this site.
+              </p>
+              <p>
+                We use A7s to measure site visits, traffic from AI services,
+                how far visitors scroll, and clicks on links to other sites.
               </p>
             </SubSection>
 
@@ -289,6 +291,14 @@ export default function PrivacyPolicy() {
                     <td className="py-2">
                       IP address, device and browser data, pages visited,
                       product events (never images or metadata contents)
+                    </td>
+                  </tr>
+                  <tr className="border-b border-border/50">
+                    <td className="py-2 pr-4">A7s</td>
+                    <td className="py-2 pr-4">Usage and referral analytics</td>
+                    <td className="py-2 pr-4">
+                      Pages visited, referral information, scroll depth, and
+                      outbound link clicks
                     </td>
                   </tr>
                   <tr className="border-b border-border/50">
