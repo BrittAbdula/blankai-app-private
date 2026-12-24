@@ -3,7 +3,7 @@
  * Primary intent: "ai metadata remover" / "remove ai metadata" / "ai metadata cleaner".
  * Positioning: inspect, clean and verify image metadata, honestly scoped.
  */
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import {
   AlertCircle,
@@ -35,7 +35,7 @@ import SiteFooter from "@/components/SiteFooter";
 import ImagePreview from "@/components/ImagePreview";
 import RemovalScope from "@/components/RemovalScope";
 import { fetchPublicFile } from "@/lib/imagePreview";
-import { REMOVER_PENDING_UPLOAD_EVENT, stashPendingRemoverFile } from "@/lib/pendingImageRoute";
+import { sendFilesToRemover } from "@/lib/pendingImageRoute";
 import { trackEvent } from "@/lib/analytics";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { HUBS, landingPages } from "@/data/landingPages";
@@ -116,6 +116,65 @@ function FAQItem({ q, a }: { q: string; a: string }) {
   );
 }
 
+/**
+ * Opens the photo picker straight from the first screen and hands the files to
+ * the remover further down, which scrolls itself into view.
+ */
+function HeroPicker() {
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const send = (list: FileList | null) => {
+    const files = Array.from(list ?? []);
+    if (files.length) sendFilesToRemover(files);
+  };
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,.heic,.heif"
+        multiple
+        className="hidden"
+        data-hero-picker
+        aria-label="Images to clean"
+        onChange={(e) => {
+          send(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => {
+          trackEvent("cta_click", { page: "home", location: "hero", target: "picker" });
+          input.current?.click();
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          send(e.dataTransfer.files);
+        }}
+        className={`flex w-full max-w-xl flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-5 py-6 text-center transition-colors ${
+          dragging ? "border-cyan bg-cyan/15" : "border-cyan/45 bg-cyan/5 hover:bg-cyan/10"
+        }`}
+      >
+        <span className="flex items-center gap-2 rounded-lg gradient-cyan px-7 py-3.5 text-base font-bold text-navy">
+          <Upload aria-hidden className="h-4 w-4" />
+          Choose photos
+        </span>
+        <span className="text-sm text-muted-foreground">
+          <span className="pointer-coarse:hidden">Or drop or paste them here. </span>
+          JPG, PNG, WebP, AVIF, HEIC. Up to 20.
+        </span>
+      </button>
+    </>
+  );
+}
+
 const HOME_TITLE = "AI Metadata Remover – Free, No Upload | BlankAI";
 const HOME_DESCRIPTION =
   "Remove EXIF, GPS, AI prompts and C2PA metadata from photos locally in your browser. Free batch cleaning, no uploads, with a scan to verify the result.";
@@ -135,11 +194,11 @@ const FAQS = [
   },
   {
     q: "Which formats are supported?",
-    a: "JPG, PNG, WebP, AVIF and iPhone HEIC. By default the clean copy keeps the original format, so PNG transparency and WebP stay intact. HEIC and AVIF are saved as JPEG, or PNG for transparent images, because browsers cannot encode those formats.",
+    a: "JPG, PNG, WebP, AVIF and iPhone HEIC. By default JPG, PNG and WebP keep their format and their original picture data. HEIC and AVIF are saved as JPEG, or PNG for transparent images, because browsers cannot encode those formats.",
   },
   {
     q: "Will removing metadata affect image quality?",
-    a: "PNG output is lossless. JPEG and WebP are re-encoded at quality 92 by default, and you can choose 100. Colors are converted to sRGB and extra HDR data in phone photos is not kept.",
+    a: "Not for JPG, PNG and WebP. BlankAI takes the metadata out of the file and copies the compressed picture unchanged, so pixels, color profile, rotation and animation stay the same. HEIC and AVIF have to be converted, which compresses the picture again at quality 92 by default. The extra HDR layer in some phone photos is not kept.",
   },
   {
     q: "Will platforms still label my image as AI?",
@@ -203,8 +262,7 @@ export default function Home() {
         setSampleFile(file);
       }
       if (!file) throw new Error("Sample file unavailable");
-      stashPendingRemoverFile(file);
-      window.dispatchEvent(new Event(REMOVER_PENDING_UPLOAD_EVENT));
+      sendFilesToRemover([file]);
     } catch (error) {
       console.error(error);
       setSampleError("Could not load the sample HEIC file.");
@@ -258,8 +316,8 @@ export default function Home() {
     },
     {
       icon: Hash,
-      title: "Format kept",
-      description: "PNG stays lossless with transparency, WebP stays WebP. JPEG quality is yours to choose.",
+      title: "Original quality kept",
+      description: "JPG, PNG and WebP pictures are copied as they are, with transparency, animation and color profile.",
       badge: "FMT",
     },
   ];
@@ -306,34 +364,37 @@ export default function Home() {
       <SiteHeader showAnchorLinks />
 
       {/* Hero */}
-      <section className="relative pt-32 pb-20 overflow-hidden bg-[radial-gradient(ellipse_at_top_left,rgba(0,212,255,0.12),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(56,189,248,0.06),transparent_50%)]">
+      <section className="relative pt-24 pb-14 md:pt-32 md:pb-20 overflow-hidden bg-[radial-gradient(ellipse_at_top_left,rgba(0,212,255,0.12),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(56,189,248,0.06),transparent_50%)]">
         <div className="container relative">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-cyan/20 bg-cyan/5 text-cyan text-xs font-mono-custom mb-6">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-cyan/20 bg-cyan/5 text-cyan text-xs font-mono-custom mb-4 md:mb-6">
                 <Shield className="w-3 h-3" />
                 <span>Runs in your browser · Nothing uploaded · Free</span>
               </div>
 
-              <h1 className="font-display text-5xl md:text-6xl lg:text-7xl font-bold text-foreground leading-[1.05] mb-6">
+              <h1 className="font-display text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-foreground leading-[1.05] mb-4 md:mb-6">
                 AI Metadata <span className="text-cyan glow-cyan-text">Remover</span>
               </h1>
 
-              <p className="text-foreground/90 text-xl md:text-2xl font-display leading-snug mb-4 max-w-2xl">
+              <p className="text-foreground/90 text-xl md:text-2xl font-display leading-snug mb-6 max-w-2xl">
                 Inspect, clean and verify what your images reveal.
               </p>
-              <p className="text-muted-foreground text-lg leading-relaxed mb-8 max-w-2xl">
+
+              <HeroPicker />
+
+              <p className="text-muted-foreground text-base md:text-lg leading-relaxed mt-6 mb-6 max-w-2xl">
                 See the{" "}
                 <strong className="text-foreground">GPS location, device details, C2PA Content Credentials and AI prompts</strong>{" "}
                 hidden in a photo or AI image, remove them, and get a report that re-checks the clean copy. Honest about limits:
                 invisible watermarks like SynthID stay in the pixels.
               </p>
 
-              <div className="flex flex-wrap gap-2 mb-10">
+              <div className="flex flex-wrap gap-2 mb-6">
                 {[
                   { icon: Lock, label: "No upload" },
                   { icon: ScanSearch, label: "Shows what it finds" },
-                  { icon: Layers, label: "Up to 20 images" },
+                  { icon: Layers, label: "No re-encoding for JPG, PNG, WebP" },
                   { icon: ShieldCheck, label: "Output re-scanned" },
                 ].map(({ icon: Icon, label }) => (
                   <div
@@ -346,29 +407,19 @@ export default function Home() {
                 ))}
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-3">
-                <a
-                  href="#upload"
-                  onClick={() => trackEvent("cta_click", { page: "home", location: "hero", target: "upload" })}
-                  className="flex items-center justify-center gap-2 px-7 py-3.5 rounded-lg gradient-cyan text-navy font-bold text-base hover:opacity-90 transition-opacity"
-                >
-                  <Upload className="w-4 h-4" />
-                  Remove AI metadata
-                </a>
-                <Link
-                  href="/exif-viewer"
-                  className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg border border-border text-foreground hover:border-cyan/40 hover:bg-muted/20 transition-colors text-base"
-                >
-                  <FileSearch className="w-4 h-4" />
-                  Just inspect a file
-                </Link>
-              </div>
+              <Link
+                href="/exif-viewer"
+                className="inline-flex items-center gap-2 text-sm font-medium text-cyan hover:underline"
+              >
+                <FileSearch className="w-4 h-4" />
+                Just inspect a file
+              </Link>
 
               <a
                 href={REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 mt-4 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                className="flex w-fit items-center gap-2 mt-4 text-sm text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Github className="w-4 h-4 text-cyan" />
                 <span>Open source on GitHub</span>
@@ -526,7 +577,7 @@ export default function Home() {
             </div>
             <h2 className="font-display text-3xl md:text-4xl font-bold text-foreground mb-4">The data that travels with your files</h2>
             <p className="text-muted-foreground text-base max-w-2xl">
-              BlankAI walks the actual structure of each file, reports what it finds, and writes a new copy that contains only pixels.
+              BlankAI walks the actual structure of each file, reports what it finds, and writes a new copy with the picture and without the metadata.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -588,13 +639,13 @@ export default function Home() {
                   },
                   {
                     step: "02",
-                    title: "Redraw the pixels",
-                    desc: "The image is decoded and drawn onto a canvas. A canvas holds pixels only, so no metadata container can come along.",
+                    title: "Take the metadata out",
+                    desc: "For JPG, PNG and WebP, only the parts needed to show the picture are copied to a new file. The compressed picture itself is not touched.",
                   },
                   {
                     step: "03",
-                    title: "Encode a fresh file",
-                    desc: "The canvas is saved as a new file in the format you chose. PNG stays lossless; JPEG and WebP use the quality you set.",
+                    title: "Convert only when needed",
+                    desc: "HEIC, AVIF or a format you pick yourself is decoded and saved as a new file at the quality you set.",
                   },
                   {
                     step: "04",
@@ -627,7 +678,7 @@ export default function Home() {
                   </div>
                 ))}
                 <div className="flex items-center gap-2 rounded-lg border border-cyan/25 bg-cyan/10 px-3 py-2 text-cyan">
-                  <CheckCircle2 className="w-4 h-4" /> Output re-scan: no metadata containers in the new file
+                  <CheckCircle2 className="w-4 h-4" /> Output re-scan: no personal, AI or provenance metadata in the new file
                 </div>
                 <p className="text-xs text-muted-foreground pt-1">
                   Illustration of the report format. Your file's report lists what it actually contains.

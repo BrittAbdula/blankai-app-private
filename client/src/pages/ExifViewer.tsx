@@ -1256,7 +1256,7 @@ export default function ExifViewer() {
               Found metadata you want to remove?
             </h2>
             <p className="text-muted-foreground text-sm mb-6 leading-relaxed">
-              BlankAI's free metadata remover creates a fresh cleaned export without EXIF, GPS, XMP, IPTC, or C2PA content credentials. No account, no upload limits, no watermarks.
+              BlankAI's free metadata remover creates a fresh cleaned export without EXIF, GPS, XMP, IPTC, or C2PA content credentials. No account and no watermarks, up to 20 images at a time.
             </p>
             <button
               type="button"

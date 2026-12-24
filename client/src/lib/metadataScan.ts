@@ -263,6 +263,35 @@ function parseTiff(bytes: Uint8Array, start: number, length: number): ExifSummar
   }
 }
 
+/** Offset and value of a TIFF orientation tag, plus how many other tags IFD0 has. */
+function findOrientation(bytes: Uint8Array, start: number, length: number) {
+  if (length < 14 || start + length > bytes.length) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset + start, length);
+  const le = view.getUint16(0) === 0x4949;
+  if ((!le && view.getUint16(0) !== 0x4d4d) || view.getUint16(2, le) !== 42) return null;
+  const ifd = view.getUint32(4, le);
+  if (ifd < 8 || ifd + 2 > length) return null;
+  const count = view.getUint16(ifd, le);
+  for (let i = 0; i < count; i++) {
+    const entry = ifd + 2 + i * 12;
+    if (entry + 12 > length) return null;
+    if (view.getUint16(entry, le) !== 0x0112) continue;
+    const value = view.getUint16(entry + 8, le);
+    return value >= 1 && value <= 8 ? { value, others: count - 1 } : null;
+  }
+  return null;
+}
+
+/** EXIF orientation (1–8) from a TIFF block, or null when it is absent or invalid. */
+export function readExifOrientation(bytes: Uint8Array, start: number, length: number): number | null {
+  return findOrientation(bytes, start, length)?.value ?? null;
+}
+
+/** True for a block that is exactly one orientation tag, with no room for anything else. */
+function isOrientationOnly(bytes: Uint8Array, start: number, length: number): boolean {
+  return length === 26 && findOrientation(bytes, start, length)?.others === 0;
+}
+
 // ─── Collector ─────────────────────────────────────────────────────────────────
 
 class Collector {
@@ -281,6 +310,24 @@ class Collector {
       return;
     }
     this.findings.set(finding.id, finding);
+  }
+
+  addExifBlock(bytes: Uint8Array, start: number, length: number) {
+    if (isOrientationOnly(bytes, start, length)) {
+      this.add({ id: "orientation", label: "Orientation tag (which way is up)", category: "technical" });
+    } else {
+      this.addExif(parseTiff(bytes, start, length));
+    }
+  }
+
+  addTrailer(bytes: Uint8Array, from: number) {
+    // Zero or 0xFF padding after the picture carries nothing.
+    if (!bytes.subarray(from).some((byte) => byte !== 0 && byte !== 0xff)) return;
+    this.add({
+      id: "trailer",
+      label: "Extra data after the image (HDR layer, depth map or motion video)",
+      category: "technical",
+    });
   }
 
   addExif(summary: ExifSummary | null) {
@@ -450,12 +497,23 @@ function scanJpeg(bytes: Uint8Array, c: Collector) {
       i += 2;
       continue;
     }
-    if (marker === 0xd9) break;
+    if (marker === 0xd9) { c.addTrailer(bytes, i + 2); break; }
     if (marker === 0xda) {
       const size = (bytes[i + 2] << 8) | bytes[i + 3];
       if (size < 2 || i + 2 + size > bytes.length ||
           bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) c.status = "partial";
-      break;
+      // Skip the compressed data. Later segments and data after the end marker
+      // can hold metadata as well.
+      i += 2 + Math.max(size, 2);
+      for (;;) {
+        i = bytes.indexOf(0xff, i);
+        if (i < 0 || i + 1 >= bytes.length) { i = bytes.length; break; }
+        const code = bytes[i + 1];
+        if (code === 0x00 || (code >= 0xd0 && code <= 0xd7)) { i += 2; continue; }
+        if (code === 0xff) { i++; continue; }
+        break;
+      }
+      continue;
     }
     const length = (bytes[i + 2] << 8) | bytes[i + 3];
     if (length < 2 || i + 2 + length > bytes.length) { c.status = "partial"; break; }
@@ -465,7 +523,7 @@ function scanJpeg(bytes: Uint8Array, c: Collector) {
 
     if (marker === 0xe1) {
       if (startsWith(bytes, start, "Exif\0")) {
-        c.addExif(parseTiff(bytes, start + 6, size - 6));
+        c.addExifBlock(bytes, start + 6, size - 6);
       } else if (startsWith(bytes, start, "http://ns.adobe.com/xap/1.0/\0")) {
         c.addXmp(utf8.decode(bytes.subarray(start + 29, end)));
       } else if (startsWith(bytes, start, "http://ns.adobe.com/xmp/extension/\0")) {
@@ -533,7 +591,7 @@ function scanPng(bytes: Uint8Array, c: Collector) {
     const start = i + 8;
     const end = Math.min(bytes.length, start + length);
     if (start + length + 4 > bytes.length) { c.status = "partial"; break; }
-    if (type === "IEND") { ended = length === 0; break; }
+    if (type === "IEND") { ended = length === 0; c.addTrailer(bytes, start + length + 4); break; }
 
     if (type === "tEXt" || type === "zTXt" || type === "iTXt") {
       const nul = bytes.indexOf(0, start);
@@ -565,7 +623,7 @@ function scanPng(bytes: Uint8Array, c: Collector) {
         c.addPngText(keyword, value);
       }
     } else if (type === "eXIf") {
-      c.addExif(parseTiff(bytes, start, length));
+      c.addExifBlock(bytes, start, length);
     } else if (type === "caBX") {
       if (hasC2paStoreHeader(bytes.subarray(start, end))) {
         c.addC2pa(bytes.subarray(start, end));
@@ -602,7 +660,7 @@ function scanWebp(bytes: Uint8Array, c: Collector) {
     if (start + size + (size % 2) > bytes.length) { c.status = "partial"; break; }
     if (type === "EXIF") {
       const tiffStart = startsWith(bytes, start, "Exif\0") ? start + 6 : start;
-      c.addExif(parseTiff(bytes, tiffStart, end - tiffStart));
+      c.addExifBlock(bytes, tiffStart, end - tiffStart);
     } else if (type === "XMP ") {
       c.addXmp(utf8.decode(bytes.subarray(start, end)));
     } else if (type === "ICCP") {
@@ -698,7 +756,7 @@ export async function scanMetadata(file: Blob, preloaded?: Uint8Array): Promise<
 
 /** Findings that should never survive a clean export. */
 export function residualFindings(scan: MetadataScan): MetadataFinding[] {
-  // Color profiles are color data, not identifying metadata. Canvas exports may
-  // legitimately include one, so they do not count against the output.
-  return scan.findings.filter((finding) => finding.id !== "icc");
+  // A color profile and a lone orientation tag are needed to show the picture
+  // correctly and say nothing about its origin, so they do not count.
+  return scan.findings.filter((finding) => finding.id !== "icc" && finding.id !== "orientation");
 }

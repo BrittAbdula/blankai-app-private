@@ -2,7 +2,7 @@
  * Landing page content for generator, platform, format and core intents.
  *
  * Facts were checked against vendor documentation and independent tests on
- * 2026-09-25 (see each page's `sources`). Where a vendor has not documented
+ * 2026-09-25, and Meta's label rules on 2026-12-23 (see each page's `sources`). Where a vendor has not documented
  * something, the page says so instead of guessing.
  *
  * This file is imported by the SPA and by scripts/prerender.ts, so it must stay
@@ -129,6 +129,7 @@ const SRC = {
   iptcSocial: { label: "IPTC: AI disclosure on social media, a work in progress (2026)", href: "https://iptc.org/news/ai-disclosure-on-social-media-a-work-in-progress/" },
   iptcPhoto: { label: "IPTC Photo Metadata Standard", href: "https://iptc.org/standards/photo-metadata/" },
   exiftoolTags: { label: "ExifTool: EXIF tag reference", href: "https://exiftool.org/TagNames/EXIF.html" },
+  metaPolicy: { label: "Meta Transparency Center: Transparency for AI-generated media (December 2026)", href: "https://transparency.meta.com/enforcement/taking-action/transparency-for-ai-generated-media" },
   metaLabels: { label: "Meta: Our approach to labeling AI-generated content", href: "https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/" },
 };
 
@@ -193,6 +194,7 @@ export const HUBS: Record<HubKey, HubData> = {
   },
   platforms: {
     key: "platforms",
+    dateModifiedISO: "2026-12-23",
     path: "/platform-ai-labels",
     name: "Platform labels",
     title: "How Social Platforms Label AI Images (2026) | BlankAI",
@@ -206,13 +208,19 @@ export const HUBS: Record<HubKey, HubData> = {
     tableIntro:
       "Metadata signals are the ones a cleaner can change. Watermarks, classifiers and your own disclosure are not.",
     tableNote:
-      "“Sometimes” marks cases where the platform's statement and independent tests disagree, or where behavior depends on the upload path. Reviewed September 25, 2026.",
+      "“Sometimes” marks cases where the platform's statement and independent tests disagree, or where behavior depends on the upload path. Reviewed September 25, 2026. Meta's rules were rechecked December 23, 2026.",
     sections: [
       {
         heading: "Three kinds of signal",
         body: [
           "Metadata signals are the IPTC digital source type and C2PA manifests written by the tool that made or edited the file. They are easy to read and easy to lose: any re-encode drops them. Watermarks sit in the pixels and survive screenshots and compression. Classifiers judge an image by how it looks. On top of these, every major platform asks creators to label realistic AI content themselves.",
           "That is why removing metadata can change an automatic label caused by an editing tool, but does not change a platform's rules. If your content is AI-generated and the platform asks you to disclose it, you still need to.",
+        ],
+      },
+      {
+        heading: "Missing labels now cost reach on Meta's apps",
+        body: [
+          "Since December 2, 2026, photorealistic AI images, not only videos, can lose recommendations on Instagram and Facebook when they carry no AI label. Accounts that repeatedly leave it out can lose recommendations for everything they post. Creators can add the label or appeal. The Instagram guide below covers what counts and what is exempt.",
         ],
       },
       {
@@ -242,7 +250,7 @@ export const HUBS: Record<HubKey, HubData> = {
         a: "Instagram, Facebook and public LinkedIn posts do not show EXIF or GPS to other users, according to independent tests, but the platform still receives the original upload. Clean the file first if you do not want to hand over that data at all.",
       },
     ],
-    sources: [SRC.metaLabels, SRC.iptcSocial, SRC.caSb942, { label: "LinkedIn Help: Content Credentials", href: "https://www.linkedin.com/help/linkedin/answer/a6282984" }],
+    sources: [SRC.metaPolicy, SRC.metaLabels, SRC.iptcSocial, SRC.caSb942, { label: "LinkedIn Help: Content Credentials", href: "https://www.linkedin.com/help/linkedin/answer/a6282984" }],
   },
 };
 
@@ -252,7 +260,7 @@ export const landingPages: LandingPageData[] = [
   // ── Core: C2PA ────────────────────────────────────────────────────────────────
   {
     slug: "remove-ai-content-credentials",
-    dateModifiedISO: "2026-11-12",
+    dateModifiedISO: "2026-12-23",
     kind: "core",
     name: "Remove Content Credentials",
     title: "Remove AI Content Credentials (C2PA) from Images | BlankAI",
@@ -281,7 +289,7 @@ export const landingPages: LandingPageData[] = [
         heading: "What Content Credentials are",
         body: [
           "C2PA is an open standard from the Coalition for Content Provenance and Authenticity. “Content Credentials” is the consumer name for the same thing, shown as a small CR icon in apps that display it. The current specification is version 2.4, dated April 2026, and a conformance program now certifies which apps and devices may sign credentials.",
-          "A manifest does not change how the image looks. It is extra data stored next to the pixels, signed so that tampering is detectable. Because it is file data, re-encoding the pixels into a new file leaves it behind. That is what BlankAI does.",
+          "A manifest does not change how the image looks. It is extra data stored next to the pixels, signed so that tampering is detectable. Because it is file data, it can be left out of a copy without changing the picture. That is what BlankAI does.",
         ],
       },
       {
@@ -309,8 +317,8 @@ export const landingPages: LandingPageData[] = [
       title: "How to remove Content Credentials from an image",
       items: [
         "Drop the image into the tool above. BlankAI scans it and lists the C2PA manifest and the names it mentions.",
-        "Pick an output format. “Same as original” keeps PNG transparency and WebP files as they are.",
-        "Select Remove Metadata. Your browser redraws the pixels into a new file that has no manifest.",
+        "Pick an output format. “Same as original” copies JPG, PNG and WebP pictures without re-encoding them.",
+        "Select Remove Metadata. Your browser copies the picture into a new file that has no manifest.",
         "Read the report. It re-scans the new file, and you can confirm at contentcredentials.org/verify that no credentials are found.",
       ],
     },
@@ -351,7 +359,7 @@ export const landingPages: LandingPageData[] = [
   // ── Core: EXIF / GPS privacy ──────────────────────────────────────────────────
   {
     slug: "image-metadata-remover",
-    dateModifiedISO: "2026-11-12",
+    dateModifiedISO: "2026-12-23",
     kind: "core",
     name: "Image Metadata Remover",
     title: "Image Metadata Remover: Remove EXIF & GPS Online | BlankAI",
@@ -390,7 +398,8 @@ export const landingPages: LandingPageData[] = [
       {
         heading: "What changes in the image",
         body: [
-          "The clean copy is re-encoded from the pixels. PNG output is lossless. JPEG and WebP use quality 92 by default, and you can choose 100. Rotation from the EXIF orientation tag is applied to the pixels, so the photo still displays the right way up. Colors are converted to sRGB, which can make very saturated wide-gamut photos slightly less vivid.",
+          "Nothing, for JPG, PNG and WebP. The compressed picture is copied as it is, so every pixel stays the same. The color profile and the rotation tag are kept too, because without them a photo can look dull or appear sideways.",
+          "HEIC and AVIF have to be converted, which compresses the picture again at quality 92 by default. The same happens if you pick another output format. Extra data stored after the photo, such as an HDR layer or the video of a motion photo, is left out.",
         ],
       },
     ],
@@ -400,7 +409,7 @@ export const landingPages: LandingPageData[] = [
         "Drop up to 20 photos into the tool above, or tap to choose them.",
         "For a single photo, review the metadata BlankAI found, including any GPS location.",
         "Select Remove Metadata, then save the clean copies one by one or as a ZIP.",
-        "Check the report: it lists what was removed and confirms the new files contain no metadata.",
+        "Check the report: it lists what was removed, what was kept for display, and the result of re-scanning the new files.",
       ],
     },
     faqs: [
@@ -410,7 +419,7 @@ export const landingPages: LandingPageData[] = [
       },
       {
         q: "Does removing metadata reduce quality?",
-        a: "PNG stays lossless. JPEG and WebP are re-encoded at quality 92 by default, which is visually very close to the original, or at 100 if you choose Maximum.",
+        a: "Not for JPG, PNG and WebP: the compressed picture is copied unchanged. HEIC and AVIF are converted to JPEG at quality 92 by default, which is visually very close to the original, or at 100 if you choose Maximum.",
       },
       {
         q: "Can I remove GPS but keep the date?",
@@ -673,6 +682,7 @@ export const landingPages: LandingPageData[] = [
   // ── Generator: Meta AI ────────────────────────────────────────────────────────
   {
     slug: "remove-metadata-from-meta-ai-images",
+    dateModifiedISO: "2026-12-23",
     kind: "generator",
     hub: "generators",
     name: "Meta AI / Muse",
@@ -702,7 +712,8 @@ export const landingPages: LandingPageData[] = [
       {
         heading: "Labels on Instagram and Facebook",
         body: [
-          "Meta labels content as “AI info” when it detects industry-standard AI signals or when you disclose AI use. Since September 2024, images that were only edited with AI show the label in the post menu rather than on the image. Images from Meta's own tools are identified by Meta directly.",
+          "Meta adds an AI label, shown as “AI content” or “AI info”, when it detects industry-standard AI signals or when you disclose AI use. Images that were only edited with AI show the label in the post menu rather than on the image. Images from Meta's own tools are identified by Meta directly.",
+          "Photorealistic AI images must carry the label. Since December 2, 2026, unlabeled ones can lose recommendations on Instagram and Facebook.",
         ],
       },
       {
@@ -1184,16 +1195,17 @@ export const landingPages: LandingPageData[] = [
   // ── Platform: Instagram / Facebook ────────────────────────────────────────────
   {
     slug: "instagram-ai-info-label",
+    dateModifiedISO: "2026-12-23",
     kind: "platform",
     hub: "platforms",
     name: "Instagram “AI info”",
     title: "Why Instagram Shows “AI info” on Your Photo | BlankAI",
     description:
-      "Instagram and Facebook add “AI info” when a file carries IPTC or C2PA AI signals, even after a small AI edit. See what triggers it and check your file first.",
+      "Instagram and Facebook add an AI label when a file carries IPTC or C2PA signals, even after a small edit. See the triggers and the December 2026 label rules.",
     h1: "Instagram “AI info” Label: Why It Appears and What You Can Control",
     eyebrow: "Instagram · Facebook · Threads",
     intro:
-      "Meta shows an “AI info” label when it detects industry-standard AI signals in an upload or when you disclose AI use yourself. The signals are file metadata: the IPTC digital source type and C2PA Content Credentials that tools like Photoshop's Generative Fill add automatically. Since September 2024, images that were only edited with AI show the label in the post menu rather than on the photo.",
+      "Meta labels a post when it detects industry-standard AI signals in the upload or when you disclose AI use yourself. The signals are file metadata: the IPTC digital source type and C2PA Content Credentials that tools like Photoshop's Generative Fill add automatically. Meta's policy page now calls the label “AI content”; you may still see “AI info”. Images that were only edited with AI show it in the post menu rather than on the photo.",
     toolHeading: "Check a photo before you post it",
     toolIntro: "See which AI signals and personal data a file carries before Instagram does.",
     layersTitle: "What Meta looks at",
@@ -1201,10 +1213,10 @@ export const landingPages: LandingPageData[] = [
       { key: "metadata", layer: "IPTC digital source type", status: "yes", detail: "Values such as trainedAlgorithmicMedia or compositeWithTrainedAlgorithmicMedia. An independent March 2026 test found Instagram reacted to this field.", action: "removed" },
       { key: "c2pa", layer: "C2PA Content Credentials", status: "varies", detail: "Meta says it reads C2PA. The same 2026 test found Instagram did not react to C2PA alone.", action: "removed" },
       { key: "invisible", layer: "Invisible watermarks", status: "varies", detail: "Meta identifies images from its own tools and has said it works on detecting other companies' invisible markers.", action: "not-removed" },
-      { layer: "Your disclosure", status: "yes", detail: "The AI label option when you post. Meta requires it for photorealistic video and realistic audio.", action: "n/a" },
+      { layer: "Your disclosure", status: "yes", detail: "The AI label option when you post. Meta requires it for photorealistic images and video and for realistic-sounding audio. Minor AI edits are exempt.", action: "n/a" },
     ],
     platform: {
-      labelName: "AI info",
+      labelName: "AI content (also “AI info”)",
       readsC2pa: "varies",
       readsIptc: "yes",
       ownDetection: "Own watermark on Meta AI images; self-disclosure",
@@ -1212,16 +1224,29 @@ export const landingPages: LandingPageData[] = [
     },
     sections: [
       {
-        heading: "False positives from small edits",
+        heading: "What changed on December 2, 2026",
         body: [
-          "A photographer removes a power line with Generative Fill, exports, and posts. Photoshop writes an AI record into the file, and Meta reads it. Since September 2024 such AI-edited images show the label in the menu rather than on the photo, but it is still there. If a label came from metadata an editing tool added, it is tied to that file's metadata.",
+          "Meta now requires a label on photorealistic images made or materially edited with AI, as well as on such videos and realistic-sounding audio. A post that needs the label and lacks it can stop appearing in Explore, Reels suggestions and Feed recommendations. Existing followers still see it.",
+          "Accounts that repeatedly leave the label out can lose recommendations for all their content. Adding the label lifts the limit, and so does a successful appeal.",
+        ],
+        bullets: [
+          "Needs a label: a realistic AI image or video of a person, or a real photo changed with AI to show something that did not happen.",
+          "No label needed: cartoons, digital art and anything clearly stylized.",
+          "No label needed: minor AI edits such as background blur, beauty filters or color correction.",
+        ],
+      },
+      {
+        heading: "When a real photo gets labeled",
+        body: [
+          "A photographer removes a power line with Generative Fill, exports, and posts. Photoshop writes an AI record into the file, and Meta reads it. Meta says itself that a tool may mark content as AI-generated when AI was used only for minor edits. Such a label is tied to that file's metadata.",
+          "Check your export here before you post, and see which app wrote the record. If Meta limits a post by mistake, it notifies you and you can request a review. Keep the original capture and your editable file, so you can show how the photo was made.",
         ],
       },
       {
         heading: "What you can control",
         body: [
           "Check the file before you post it. BlankAI and the EXIF Viewer show whether it carries an IPTC AI source type or a C2PA manifest, and what else it holds. If the picture is essentially a photograph and the record came from a minor retouch, a clean copy no longer carries that record.",
-          "If the image is AI-generated, Meta's rules expect you to say so, and it requires disclosure for photorealistic AI video and realistic audio. Removing metadata does not change those rules.",
+          "If the image is AI-generated and looks like a photo, turn on the AI label yourself when you post a clean copy. Meta skips that step only when its own label from the file's metadata is already there. Removing metadata does not remove the requirement, and an unlabeled post can lose recommendations.",
         ],
       },
       {
@@ -1245,11 +1270,20 @@ export const landingPages: LandingPageData[] = [
         a: "Other users cannot see your photo's EXIF or GPS, according to independent tests, but Meta still receives the original file you upload.",
       },
       {
+        q: "What happens if I do not label a realistic AI image?",
+        a: "It can become ineligible for recommendations on Instagram and Facebook, so new audiences do not see it. Repeated cases can affect the whole account. Adding the label or winning an appeal lifts the limit.",
+      },
+      {
+        q: "Does an AI label reduce my reach?",
+        a: "Meta's December 2026 update limits recommendations for realistic AI content that is missing its label. It names no limit for content that has one.",
+      },
+      {
         q: "Should I remove metadata from AI images before posting?",
-        a: "Not to avoid a label you should have. If the content is AI-generated and realistic, Meta's rules expect a label regardless of metadata.",
+        a: "Not to avoid a label you should have. If the image is AI-generated and photorealistic, Meta requires a label whatever the file contains, so add it yourself after cleaning.",
       },
     ],
     sources: [
+      SRC.metaPolicy,
       SRC.metaLabels,
       SRC.iptcSocial,
       { label: "PetaPixel: What makes Instagram flag a photo as made with AI (2024)", href: "https://petapixel.com/2024/06/25/this-is-what-makes-instagram-flag-your-photo-as-made-with-ai/" },
@@ -1474,6 +1508,7 @@ export const landingPages: LandingPageData[] = [
   // ── Format: HEIC to JPG ───────────────────────────────────────────────────────
   {
     slug: "heic-to-jpg",
+    dateModifiedISO: "2026-12-23",
     kind: "format",
     name: "HEIC to JPG",
     title: "HEIC to JPG Converter: Private, No Upload | BlankAI",
@@ -1498,13 +1533,13 @@ export const landingPages: LandingPageData[] = [
       {
         heading: "Why most converters keep your location",
         body: [
-          "A typical converter decodes the HEIC and copies its EXIF block into the new JPG, because that is what photographers usually want. That means the GPS coordinates move to the JPG too. BlankAI writes the JPG from pixels only, so none of it carries over, and the report shows what was left behind.",
+          "A typical converter decodes the HEIC and copies its EXIF block into the new JPG, because that is what photographers usually want. That means the GPS coordinates move to the JPG too. BlankAI writes the JPG from the picture only, so none of it carries over, and the report shows what was left behind.",
         ],
       },
       {
         heading: "Quality and color",
         body: [
-          "HEIC is decoded once and encoded once as JPEG. Quality 92 is the default; choose Maximum for 100, or Smaller file for 82. Colors are converted to sRGB, which suits the web and most apps.",
+          "HEIC is decoded once and encoded once as JPEG. Quality 92 is the default; choose Maximum for 100, or Smaller file for 82. Photos with colors beyond sRGB, common on recent iPhones, are saved in Display P3 so those colors stay vivid. The HDR layer is not included.",
         ],
       },
       {
@@ -1517,7 +1552,7 @@ export const landingPages: LandingPageData[] = [
     faqs: [
       {
         q: "Is HEIC to JPG conversion lossless?",
-        a: "No. JPEG is lossy. At the default quality 92 the difference is hard to see; choose Maximum for the highest quality or PNG for a lossless copy.",
+        a: "No. JPEG is lossy. At the default quality 92 the difference is hard to see. Choose Maximum for the highest JPEG quality, or PNG to avoid JPEG compression.",
       },
       {
         q: "Does the JPG keep the date the photo was taken?",
@@ -1539,7 +1574,7 @@ export const landingPages: LandingPageData[] = [
   // ── Format: PNG ───────────────────────────────────────────────────────────────
   {
     slug: "remove-metadata-from-png",
-    dateModifiedISO: "2026-11-12",
+    dateModifiedISO: "2026-12-23",
     kind: "format",
     name: "PNG metadata",
     title: "Remove Metadata from PNG Files (tEXt, iTXt, eXIf) | BlankAI",
@@ -1548,9 +1583,9 @@ export const landingPages: LandingPageData[] = [
     h1: "Remove Metadata from PNG Files",
     eyebrow: "PNG chunks",
     intro:
-      "PNG stores metadata in named chunks next to the image data: tEXt, zTXt and iTXt for text, eXIf for EXIF, iCCP for color profiles and caBX for C2PA Content Credentials. AI tools use these chunks for prompts and workflows, and screenshots use them to record that they are screenshots. BlankAI rewrites the PNG without them and keeps transparency.",
+      "PNG stores metadata in named chunks next to the image data: tEXt, zTXt and iTXt for text, eXIf for EXIF, iCCP for color profiles and caBX for C2PA Content Credentials. AI tools use these chunks for prompts and workflows, and screenshots use them to record that they are screenshots. BlankAI copies the PNG without its text, EXIF and C2PA chunks, and leaves the image data untouched.",
     toolHeading: "Clean PNG files",
-    toolIntro: "PNG stays PNG, lossless and with its alpha channel.",
+    toolIntro: "PNG stays PNG, with identical pixels, transparency and animation.",
     defaultFormat: "png",
     layersTitle: "PNG metadata chunks",
     layers: [
@@ -1558,7 +1593,8 @@ export const landingPages: LandingPageData[] = [
       { key: "metadata", layer: "XMP (iTXt XML:com.adobe.xmp)", status: "varies", detail: "Editing history and IPTC fields written by Adobe and other apps.", action: "removed" },
       { key: "exif", layer: "eXIf", status: "varies", detail: "EXIF data, including the screenshot marker macOS and iOS add.", action: "removed" },
       { key: "c2pa", layer: "caBX", status: "varies", detail: "C2PA Content Credentials, used by ChatGPT and other generators.", action: "removed" },
-      { layer: "iCCP, tIME", status: "varies", detail: "Color profile and last-modified time. The clean copy is sRGB.", action: "removed" },
+      { layer: "tIME", status: "varies", detail: "Last-modified time.", action: "removed" },
+      { layer: "iCCP", status: "varies", detail: "Color profile. Kept, because colors can shift without it.", action: "not-removed" },
     ],
     sections: [
       {"heading": "See PNG text removal in a small example", "body": ["The guide provides an original and cleaned 32×32 PNG so you can compare text chunks and transparency locally."], "link": {"label": "Compare the PNG metadata example", "href": "/blog/stable-diffusion-metadata-guide"}},
@@ -1571,22 +1607,22 @@ export const landingPages: LandingPageData[] = [
       {
         heading: "Lossless output",
         body: [
-          "PNG compression is lossless, so the clean copy has exactly the same pixels. The file size can differ from the original because the browser uses its own compression settings.",
+          "BlankAI copies the compressed image data as it is, so the clean copy has exactly the same pixels, including 16-bit images and animated PNGs. The file gets smaller by the size of the metadata that was removed.",
         ],
       },
     ],
     faqs: [
       {
         q: "Does cleaning a PNG reduce quality?",
-        a: "No. PNG output is lossless and keeps transparency.",
+        a: "No. The image data is copied unchanged, with its transparency and bit depth.",
       },
       {
         q: "Can I convert a PNG to JPG while cleaning it?",
         a: "Yes. Choose JPEG as the output format. Transparent areas are filled with white.",
       },
       {
-        q: "Why is my clean PNG larger than the original?",
-        a: "The original may have used stronger compression. The pixels are identical; only the compression differs.",
+        q: "Does it work with animated PNG files?",
+        a: "Yes. All frames and their timing stay in the clean copy, as long as you keep PNG as the output format.",
       },
     ],
     sources: [{ label: "W3C: PNG Specification (Third Edition)", href: "https://www.w3.org/TR/png-3/" }],
@@ -1596,44 +1632,45 @@ export const landingPages: LandingPageData[] = [
   // ── Format: WebP ──────────────────────────────────────────────────────────────
   {
     slug: "remove-metadata-from-webp",
+    dateModifiedISO: "2026-12-23",
     kind: "format",
     name: "WebP metadata",
     title: "Remove Metadata from WebP Images (EXIF, XMP, C2PA) | BlankAI",
     description:
-      "Remove EXIF, XMP and C2PA chunks from WebP images in your browser. Chrome, Edge and Firefox save WebP; Safari saves a lossless PNG. No upload, up to 20 files.",
+      "Remove EXIF, XMP and C2PA chunks from WebP images in your browser. The picture and its animation are copied unchanged. No upload, up to 20 files.",
     h1: "Remove Metadata from WebP Images",
     eyebrow: "WebP RIFF chunks",
     intro:
-      "WebP is a RIFF container, and its metadata sits in separate chunks: EXIF, XMP, ICCP for color, and C2PA for Content Credentials. BlankAI writes a fresh WebP without them. Safari cannot encode WebP from a canvas, so there the clean copy is a lossless PNG instead, and the report says so.",
+      "WebP is a RIFF container, and its metadata sits in separate chunks: EXIF, XMP, ICCP for color, and C2PA for Content Credentials. BlankAI copies the file without its EXIF, XMP and C2PA chunks. The picture is not compressed again, and it works the same way in every current browser.",
     toolHeading: "Clean WebP images",
-    toolIntro: "Output stays WebP in Chrome, Edge and Firefox.",
+    toolIntro: "WebP stays WebP, with identical pixels, transparency and animation.",
     layersTitle: "WebP metadata chunks",
     layers: [
       { key: "exif", layer: "EXIF chunk", status: "varies", detail: "Camera, time and GPS data carried over from the source photo.", action: "removed" },
       { key: "metadata", layer: "XMP chunk", status: "varies", detail: "Editing history and IPTC fields.", action: "removed" },
       { key: "c2pa", layer: "C2PA chunk", status: "varies", detail: "Content Credentials from generators and editors.", action: "removed" },
-      { layer: "ICCP chunk", status: "varies", detail: "Color profile. The clean copy is sRGB.", action: "removed" },
+      { layer: "ICCP chunk", status: "varies", detail: "Color profile. Kept, because colors can shift without it.", action: "not-removed" },
     ],
     sections: [
       {
         heading: "Animated WebP",
         body: [
-          "BlankAI draws a single frame, so an animated WebP becomes a still image of its first frame. Keep the original if you need the animation.",
+          "All frames, their timing and the loop setting stay in the clean copy. If you convert to JPEG or PNG instead, only the first frame is saved, and the report says so.",
         ],
       },
     ],
     faqs: [
       {
-        q: "Why did I get a PNG instead of a WebP?",
-        a: "Safari cannot encode WebP from a canvas and returns PNG. The PNG is lossless. Use Chrome, Edge or Firefox for WebP output.",
+        q: "Can I convert other images to WebP here?",
+        a: "Yes, in Chrome, Edge and Firefox. Safari cannot create WebP files from other formats and saves a PNG instead. Cleaning an existing WebP works in Safari too.",
       },
       {
         q: "What quality is used?",
-        a: "92 by default. You can choose 100 or 82 before processing.",
+        a: "None by default, because the picture is copied and not compressed again. To make a smaller file, choose WebP as the output format and “Smaller file (82)”.",
       },
       {
         q: "Does it keep transparency?",
-        a: "Yes, WebP and PNG output both keep the alpha channel.",
+        a: "Yes. The alpha channel is copied unchanged.",
       },
     ],
     sources: [{ label: "Google: WebP container specification", href: "https://developers.google.com/speed/webp/docs/riff_container" }],

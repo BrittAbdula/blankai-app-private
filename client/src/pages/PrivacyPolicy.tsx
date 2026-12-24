@@ -25,7 +25,7 @@ export default function PrivacyPolicy() {
     window.scrollTo(0, 0);
   }, []);
 
-  const lastUpdated = "November 12, 2026";
+  const lastUpdated = "December 23, 2026";
   const effectiveDate = "September 25, 2026";
   const contactEmail = "support@blankai.app";
   const siteUrl = "https://blankai.app";
@@ -118,7 +118,7 @@ export default function PrivacyPolicy() {
               BlankAI is a browser-based image processing tool. The core
               functionality — removing AI metadata, EXIF data, C2PA credentials,
               GPS tags, and other hidden image metadata — is executed entirely within
-              your web browser using the HTML5 Canvas API and Web Crypto API.{" "}
+              your web browser using the File, Canvas and Web Crypto APIs.{" "}
               <strong>
                 At no point during image processing are your images transmitted
                 to our servers or any third-party server.
@@ -149,7 +149,7 @@ export default function PrivacyPolicy() {
                 HTML5 File API.
               </li>
               <li>
-                All processing (metadata scanning, canvas rendering, encoding
+                All processing (metadata scanning and removal, format conversion
                 and hash computation) occurs locally on your device.
               </li>
               <li>
@@ -300,13 +300,6 @@ export default function PrivacyPolicy() {
                       Pages visited, referral information, scroll depth, and
                       outbound link clicks
                     </td>
-                  </tr>
-                  <tr className="border-b border-border/50">
-                    <td className="py-2 pr-4">Google Fonts</td>
-                    <td className="py-2 pr-4">
-                      Typography (Space Grotesk, Inter)
-                    </td>
-                    <td className="py-2">IP address (font request)</td>
                   </tr>
                 </tbody>
               </table>

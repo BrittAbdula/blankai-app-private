@@ -18,7 +18,7 @@ const sourceTypeMeanings: Record<string, string> = {
 };
 
 const guidanceLinks: Record<AiLabelPlatform, string> = {
-  instagram: "https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/",
+  instagram: "https://transparency.meta.com/enforcement/taking-action/transparency-for-ai-generated-media",
   tiktok: "https://newsroom.tiktok.com/en-us/partnering-with-our-industry-to-advance-ai-transparency-and-literacy",
   linkedin: "https://www.linkedin.com/help/linkedin/answer/a6282984",
   pinterest: "https://newsroom.pinterest.com/news/introducing-gen-ai-labels/",
@@ -29,9 +29,9 @@ function platformGuidance(platform: AiLabelPlatform, scan: LabelScan | null) {
   switch (platform) {
     case "instagram":
       if (hints?.aiSourceType?.toLowerCase().includes("trainedalgorithmicmedia")) {
-        return "The source-type code shown above describes the use of trained AI. Meta uses industry signals and creator disclosures when deciding whether to show “AI info.”";
+        return "The source-type code above is one of the signals Meta reads to add its AI label. Editing apps can write it even after a small retouch. If the image is AI-made and looks like a photo, it needs the label whatever the file says.";
       }
-      return "Meta can add “AI info” based on industry signals or a creator’s disclosure. A photo can also carry credentials that describe camera capture or ordinary edits.";
+      return "Meta adds an AI label based on signals in the file or your own disclosure. Since December 2, 2026, photorealistic AI images without the label can lose recommendations on Instagram and Facebook, so turn it on yourself if it applies. Minor AI edits, such as color correction, do not need one.";
     case "tiktok":
       return hints?.c2pa
         ? "This file contains the kind of credential TikTok reads to identify AI-generated uploads. Its meaning depends on what the credential says about the image."

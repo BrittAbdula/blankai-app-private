@@ -16,19 +16,23 @@ import {
 } from "lucide-react";
 import ImagePreview from "@/components/ImagePreview";
 import {
+  asksForSmallerFile,
   processImages,
   type OutputFormat,
   type ProcessedImageResult,
 } from "@/lib/imageProcessor";
 import type { ExifResult } from "@/lib/exifReader";
-import { scanMetadata, type MetadataScan } from "@/lib/metadataScan";
+import { detectFormat, scanMetadata, type MetadataScan } from "@/lib/metadataScan";
 import ProvenanceSummary from "@/components/ProvenanceSummary";
-import { createImagePreviewDataUrl, isPreviewableImageFile } from "@/lib/imagePreview";
-import { REMOVER_PENDING_UPLOAD_EVENT, takePendingRemoverFile } from "@/lib/pendingImageRoute";
+import SkippedFiles, { type SkippedFile } from "@/components/remover/SkippedFiles";
+import { createImagePreviewDataUrl } from "@/lib/imagePreview";
+import { REMOVER_PENDING_UPLOAD_EVENT, takePendingRemoverFiles } from "@/lib/pendingImageRoute";
 import { trackEvent } from "@/lib/analytics";
 
 const MetadataViewerPanel = lazy(() => import("@/components/MetadataViewerPanel"));
 const ProcessingResults = lazy(() => import("@/components/remover/ProcessingResults"));
+
+const MAX_FILES = 20;
 
 type Stage = "idle" | "staged" | "processing" | "done" | "error";
 
@@ -46,7 +50,7 @@ export interface MetadataRemoverToolProps {
 const FORMAT_OPTIONS: { value: OutputFormat; label: string }[] = [
   { value: "auto", label: "Same as original" },
   { value: "jpeg", label: "JPEG" },
-  { value: "png", label: "PNG (lossless)" },
+  { value: "png", label: "PNG" },
   { value: "webp", label: "WebP" },
 ];
 
@@ -55,6 +59,13 @@ const QUALITY_OPTIONS: { value: number; label: string }[] = [
   { value: 0.92, label: "High (92)" },
   { value: 0.82, label: "Smaller file (82)" },
 ];
+
+async function isSupportedImage(file: File): Promise<boolean> {
+  const header = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+  return detectFormat(header) !== "unknown";
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export default function MetadataRemoverTool({
   page = "home",
@@ -72,6 +83,11 @@ export default function MetadataRemoverTool({
   const [preparingFiles, setPreparingFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [results, setResults] = useState<ProcessedImageResult[]>([]);
+  const [resultPreviews, setResultPreviews] = useState<string[]>([]);
+  /** Files that were not added to the batch. */
+  const [skipped, setSkipped] = useState<SkippedFile[]>([]);
+  /** Files in the batch that could not be cleaned. */
+  const [failed, setFailed] = useState<SkippedFile[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [processingStep, setProcessingStep] = useState(0);
   const [singleFileMetadata, setSingleFileMetadata] = useState<ExifResult | null>(
@@ -102,8 +118,8 @@ export default function MetadataRemoverTool({
   const processingSteps = [
     "Reading the file locally…",
     "Scanning metadata containers…",
-    "Redrawing pixels on a canvas…",
-    "Encoding a fresh file…",
+    "Taking the metadata out…",
+    "Writing the clean copy…",
     "Re-scanning the output…",
   ];
 
@@ -162,21 +178,42 @@ export default function MetadataRemoverTool({
   ) => {
     if (!selectedFiles.length) return;
     const shouldReplace = options?.replace ?? false;
+    // Clear the input so the same file can be chosen again next time.
+    const selection = [...selectedFiles];
+    if (inputRef.current) inputRef.current.value = "";
 
-    // In staged mode: APPEND new files (deduplicate by name+size, cap at 20 total)
+    // While staged, new files are added to the batch, except ones already in it.
     const existing = stage === "staged" && !shouldReplace ? files : [];
     const existingPreviews =
       stage === "staged" && !shouldReplace ? filePreviews : [];
     const existingKeys = new Set(existing.map(f => `${f.name}-${f.size}`));
-    const incoming = selectedFiles.filter(
+    const fresh = selection.filter(
       f => !existingKeys.has(`${f.name}-${f.size}`)
     );
-    if (!incoming.length) {
-      if (inputRef.current) inputRef.current.value = "";
-      return;
+    const supported = await Promise.all(fresh.map(f => isSupportedImage(f).catch(() => false)));
+    const usable = fresh.filter((_, i) => supported[i]);
+    const incoming = usable.slice(0, MAX_FILES - existing.length);
+    const leftOut: SkippedFile[] = [
+      ...fresh.filter((_, i) => !supported[i]).map(f => ({
+        name: f.name,
+        reason: "Not a JPG, PNG, WebP, HEIC or AVIF image, or the file is damaged.",
+      })),
+      ...usable.slice(incoming.length).map(f => ({
+        name: f.name,
+        reason: `A batch holds up to ${MAX_FILES} images. Add the rest in a new batch.`,
+      })),
+    ];
+    setSkipped(leftOut);
+    if (leftOut.length) {
+      trackEvent("remover_files_skipped", {
+        page,
+        unsupported_count: fresh.length - usable.length,
+        over_limit_count: usable.length - incoming.length,
+      });
     }
+    if (!incoming.length) return;
 
-    const merged = [...existing, ...incoming].slice(0, 20);
+    const merged = [...existing, ...incoming];
 
     trackEvent("remover_files_selected", {
       page,
@@ -190,13 +227,9 @@ export default function MetadataRemoverTool({
 
     try {
       const incomingPreviews = await generatePreviews(incoming);
-      const mergedPreviews = [...existingPreviews, ...incomingPreviews].slice(
-        0,
-        20
-      );
 
       setFiles(merged);
-      setFilePreviews(mergedPreviews);
+      setFilePreviews([...existingPreviews, ...incomingPreviews]);
       setStage("staged");
       setResults([]);
     } catch (err) {
@@ -205,23 +238,23 @@ export default function MetadataRemoverTool({
       setStage("error");
     } finally {
       setPreparingFiles([]);
-      // Clear input so the same file can be re-selected next time
-      if (inputRef.current) inputRef.current.value = "";
     }
   }, [filePreviews, files, page, stage]);
 
-  // Auto-load a file handed over from the EXIF Viewer or the sample card.
+  const bringIntoView = useCallback(() => {
+    window.setTimeout(() => {
+      rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 160);
+  }, []);
+
+  // Load files handed over from the EXIF Viewer, the hero picker or the sample card.
   useEffect(() => {
     if (!acceptPending) return;
     const acceptPendingUpload = () => {
-      const pending = takePendingRemoverFile();
-      if (!pending) return;
-
-      void handleFilesSelected([pending], { replace: true });
-
-      window.setTimeout(() => {
-        rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 160);
+      const pending = takePendingRemoverFiles();
+      if (!pending.length) return;
+      void handleFilesSelected(pending, { replace: true });
+      bringIntoView();
     };
 
     acceptPendingUpload();
@@ -230,7 +263,23 @@ export default function MetadataRemoverTool({
     return () => {
       window.removeEventListener(REMOVER_PENDING_UPLOAD_EVENT, acceptPendingUpload);
     };
-  }, [acceptPending, handleFilesSelected]);
+  }, [acceptPending, bringIntoView, handleFilesSelected]);
+
+  // Paste an image anywhere on the page. Finished results are left alone.
+  useEffect(() => {
+    if (stage === "processing" || stage === "done") return;
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.("input, textarea, [contenteditable]")) return;
+      const pasted = Array.from(event.clipboardData?.files ?? []);
+      if (!pasted.length) return;
+      event.preventDefault();
+      void handleFilesSelected(pasted);
+      bringIntoView();
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [bringIntoView, handleFilesSelected, stage]);
 
   const startProcessing = async () => {
     trackEvent("remover_processing_started", {
@@ -241,29 +290,44 @@ export default function MetadataRemoverTool({
     setStage("processing");
     setProcessingStep(0);
     setProgress({ current: 0, total: files.length });
-    try {
-      const processed = await processImages(files, { format, quality }, (current, total) => {
-        setProgress({ current, total });
-      });
-      setResults(processed);
-      setStage("done");
-      trackEvent("remover_processing_completed", {
-        page,
-        image_count: processed.length,
-        metadata_blocks: processed.reduce((sum, r) => sum + r.found.length, 0),
-        gps_found: processed.some((r) => r.found.some((f) => f.id === "gps")),
-        c2pa_found: processed.some((r) => r.hints.c2pa),
-        verified: processed.every((r) => r.outputVerified),
-      });
-    } catch (err) {
-      setErrorMsg("Processing failed. Please try a different image format.");
+    const outcomes = await processImages(files, { format, quality }, (current, total) => {
+      setProgress({ current, total });
+    });
+    const processed: ProcessedImageResult[] = [];
+    const previews: string[] = [];
+    const failures: SkippedFile[] = [];
+    outcomes.forEach((outcome, i) => {
+      if ("result" in outcome) {
+        processed.push(outcome.result);
+        previews.push(filePreviews[i] ?? "");
+      } else {
+        failures.push({ name: outcome.file.name, reason: outcome.error });
+      }
+    });
+    setSkipped([]);
+    setFailed(failures);
+    setResults(processed);
+    setResultPreviews(previews);
+    if (!processed.length) {
+      setErrorMsg(null);
       setStage("error");
       trackEvent("remover_processing_failed", {
         page,
         image_count: files.length,
       });
-      console.error(err);
+      return;
     }
+    setStage("done");
+    trackEvent("remover_processing_completed", {
+      page,
+      image_count: processed.length,
+      failed_count: failures.length,
+      lossless_count: processed.filter((r) => r.lossless).length,
+      metadata_blocks: processed.reduce((sum, r) => sum + r.found.length, 0),
+      gps_found: processed.some((r) => r.found.some((f) => f.id === "gps")),
+      c2pa_found: processed.some((r) => r.hints.c2pa),
+      verified: processed.every((r) => r.outputVerified),
+    });
   };
 
   const reset = () => {
@@ -271,6 +335,9 @@ export default function MetadataRemoverTool({
     setFiles([]);
     setFilePreviews([]);
     setResults([]);
+    setResultPreviews([]);
+    setSkipped([]);
+    setFailed([]);
     setErrorMsg(null);
     setSingleFileMetadata(null);
     setSingleFileMetadataLoading(false);
@@ -283,15 +350,11 @@ export default function MetadataRemoverTool({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    const dropped = Array.from(e.dataTransfer.files)
-      .filter(isPreviewableImageFile)
-      .slice(0, 20);
-    handleFilesSelected(dropped);
+    void handleFilesSelected(Array.from(e.dataTransfer.files));
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = Array.from(e.target.files || []).slice(0, 20);
-    handleFilesSelected(selected);
+    void handleFilesSelected(Array.from(e.target.files || []));
   };
 
   const removeFile = (idx: number) => {
@@ -316,6 +379,21 @@ export default function MetadataRemoverTool({
       file.type === "image/heif" ||
       /\.(heic|heif)$/i.test(file.name),
   );
+
+  // What the chosen output does to the picture, so nobody is surprised later.
+  const converts = stagedScans.some((scan) =>
+    format === "auto"
+      ? scan?.format === "heif" || scan?.format === "avif"
+      : scan !== null && scan.format !== format,
+  );
+  const usesQuality = format === "auto" ? converts : format !== "png";
+  const outputNote = asksForSmallerFile({ format, quality })
+    ? "Every picture is compressed again to make a smaller file."
+    : !converts
+      ? "The picture is copied exactly. Only the metadata is taken out."
+      : format === "auto"
+        ? "HEIC and AVIF photos become JPEG, so they are compressed again. JPG, PNG and WebP pictures are copied exactly."
+        : "Files in another format are converted, so their picture is re-encoded and an animation keeps only its first frame.";
 
   // Current image index clamped to valid range
   const currentIdx = Math.min(progress.current, progress.total - 1);
@@ -376,9 +454,19 @@ export default function MetadataRemoverTool({
         </div>
       )}
 
+      {(stage === "idle" || stage === "staged") && !isPreparingFiles && skipped.length > 0 && (
+        <div className="mb-4">
+          <SkippedFiles
+            title={count(skipped.length, "file was not added", "files were not added")}
+            files={skipped}
+          />
+        </div>
+      )}
+
       {stage === "idle" && !isPreparingFiles && (
-        <div
-          className={`relative border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-all duration-300 ${
+        <button
+          type="button"
+          className={`relative block w-full border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-all duration-300 ${
             isDragging
               ? "border-cyan bg-cyan/5 scale-[1.01]"
               : "border-border hover:border-cyan/50 hover:bg-muted/20"
@@ -390,25 +478,28 @@ export default function MetadataRemoverTool({
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
           onClick={() => inputRef.current?.click()}
-          role="button"
           aria-label="Choose images to remove metadata"
         >
-          <div className="flex flex-col items-center gap-4">
-            <div
+          <span className="flex flex-col items-center gap-4">
+            <span
               className={`w-16 h-16 rounded-2xl bg-cyan/10 border border-cyan/20 flex items-center justify-center transition-all ${isDragging ? "animate-pulse-glow" : ""}`}
             >
               <Upload className="w-7 h-7 text-cyan" />
-            </div>
-            <div>
-              <p className="font-display font-semibold text-foreground text-lg mb-1">
-                {dropLabel ?? "Drop images here or"}{" "}
-                <span className="text-cyan">click to choose</span>
-              </p>
-              <p className="text-muted-foreground text-sm">
-                JPG, PNG, WebP, AVIF, HEIC · Up to 20 images · Nothing is uploaded
-              </p>
-            </div>
-            <div className="flex gap-2 flex-wrap justify-center">
+            </span>
+            <span className="block">
+              <span className="mb-1 block font-display text-lg font-semibold text-foreground">
+                <span className="pointer-coarse:hidden">{dropLabel ?? "Drop images here or"} </span>
+                <span className="text-cyan pointer-coarse:hidden">click to choose</span>
+                <span className="hidden text-cyan pointer-coarse:inline">Tap to choose photos</span>
+              </span>
+              <span className="block text-sm text-muted-foreground">
+                JPG, PNG, WebP, AVIF, HEIC · Up to {MAX_FILES} images · Nothing is uploaded
+              </span>
+              <span className="mt-1 block text-xs text-muted-foreground pointer-coarse:hidden">
+                You can also paste an image.
+              </span>
+            </span>
+            <span className="flex gap-2 flex-wrap justify-center">
               {["EXIF", "GPS", "XMP", "IPTC", "C2PA", "PNG text"].map(tag => (
                 <span
                   key={tag}
@@ -417,9 +508,9 @@ export default function MetadataRemoverTool({
                   {tag}
                 </span>
               ))}
-            </div>
-          </div>
-        </div>
+            </span>
+          </span>
+        </button>
       )}
 
       {/* ──────────────────────────────────────────────────────────────────────────────────────────────────── */}
@@ -489,17 +580,16 @@ export default function MetadataRemoverTool({
                   </div>
                 ))}
                 {/* Add more button */}
-                <div
-                  className="aspect-square rounded-lg border-2 border-dashed border-border hover:border-cyan/40 flex items-center justify-center cursor-pointer transition-colors"
-                  onClick={() => inputRef.current?.click()}
-                >
-                  <div className="flex flex-col items-center gap-1">
+                {files.length < MAX_FILES && (
+                  <button
+                    type="button"
+                    className="aspect-square rounded-lg border-2 border-dashed border-border hover:border-cyan/40 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors"
+                    onClick={() => inputRef.current?.click()}
+                  >
                     <Upload className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-[9px] text-muted-foreground">
-                      Add more
-                    </span>
-                  </div>
-                </div>
+                    <span className="text-xs text-muted-foreground">Add more</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -520,12 +610,12 @@ export default function MetadataRemoverTool({
                 </select>
               </label>
               <label
-                className={`flex items-center justify-between gap-2 rounded-lg border border-border bg-background/40 px-3 py-2 text-xs text-muted-foreground ${format === "png" ? "opacity-50" : ""}`}
+                className={`flex items-center justify-between gap-2 rounded-lg border border-border bg-background/40 px-3 py-2 text-xs text-muted-foreground ${usesQuality ? "" : "opacity-50"}`}
               >
-                <span>Quality (JPEG/WebP)</span>
+                <span>Quality when re-encoding</span>
                 <select
                   value={quality}
-                  disabled={format === "png"}
+                  disabled={!usesQuality}
                   onChange={(e) => setQuality(Number(e.target.value))}
                   className="bg-transparent text-foreground text-xs font-medium focus:outline-none"
                 >
@@ -537,6 +627,8 @@ export default function MetadataRemoverTool({
                 </select>
               </label>
             </div>
+
+            <p className="px-4 pb-3 text-xs leading-relaxed text-muted-foreground">{outputNote}</p>
 
             {/* Start button */}
             <div className="px-4 pb-4 flex items-center gap-3">
@@ -801,24 +893,31 @@ export default function MetadataRemoverTool({
             </div>
             <div>
               <p className="font-display font-semibold text-foreground text-sm">
-                Processing Failed
+                {failed.length ? "No clean copy could be made" : "Something went wrong"}
               </p>
-              <p className="text-muted-foreground text-xs mt-0.5">{errorMsg}</p>
+              {errorMsg && <p className="text-muted-foreground text-xs mt-0.5">{errorMsg}</p>}
             </div>
           </div>
+          {failed.length > 0 && (
+            <div className="mb-4">
+              <SkippedFiles title={count(failed.length, "image could not be cleaned", "images could not be cleaned")} files={failed} />
+            </div>
+          )}
           <div className="flex gap-2">
-            <button
-              onClick={startProcessing}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg gradient-cyan text-navy text-sm font-semibold hover:opacity-90"
-            >
-              <Zap className="w-3.5 h-3.5" />
-              Retry
-            </button>
+            {files.length > 0 && (
+              <button
+                onClick={startProcessing}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg gradient-cyan text-navy text-sm font-semibold hover:opacity-90"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                Retry
+              </button>
+            )}
             <button
               onClick={reset}
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-border text-muted-foreground hover:text-foreground text-sm"
             >
-              Start Over
+              Choose other images
             </button>
           </div>
         </div>
@@ -831,7 +930,8 @@ export default function MetadataRemoverTool({
         <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">Loading results…</p>}>
           <ProcessingResults
             results={results}
-            filePreviews={filePreviews}
+            failed={failed}
+            filePreviews={resultPreviews}
             onReset={reset}
             page={page}
           />

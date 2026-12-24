@@ -7,21 +7,30 @@ const browser = await puppeteer.launch({
     process.env.CHROME_PATH ||
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   headless: true,
+  // Block outside traffic by failing every other host lookup. Request
+  // interception is not safe here: Chrome sometimes cannot resume a paused
+  // request made by the OCR worker, and the scan then waits forever.
+  // A system proxy would do its own lookups, so it must be off.
+  args: [
+    "--no-proxy-server",
+    `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${new URL(base).hostname}`,
+  ],
 });
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 1050 });
   const requests = [];
-  await page.setRequestInterception(true);
+  const isExternal = url => !url.startsWith(base) && !/^(data|blob):/.test(url);
   page.on("request", request => {
     requests.push({
       url: request.url(),
       method: request.method(),
       data: request.postData(),
     });
-    if (request.url().startsWith(base) || /^(data|blob):/.test(request.url()))
-      request.continue();
-    else request.abort();
+  });
+  const reached = [];
+  page.on("response", response => {
+    if (isExternal(response.url())) reached.push(response.url());
   });
   page.on("pageerror", e => console.error("PAGE ERROR", e.message));
   await page.goto(`${base}/screenshot-redactor`);
@@ -188,6 +197,11 @@ try {
       "cancelled result must not affect next image"
     );
   }
+  assert.deepEqual(reached, [], "outside hosts must stay blocked");
+  assert.ok(
+    requests.some(r => r.url.endsWith("/ocr/eng.traineddata.gz")),
+    "requests made by the OCR worker must be recorded"
+  );
   // MediaPipe reports usage to Google when a detector closes; the build removes that.
   assert.deepEqual(
     requests

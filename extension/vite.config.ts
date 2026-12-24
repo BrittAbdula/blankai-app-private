@@ -2,13 +2,14 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { defineConfig } from "vite";
+import { heicFullRange } from "../scripts/vite-heic-full-range";
 
 const extensionRoot = path.resolve(import.meta.dirname);
 
 export default defineConfig({
   base: "./",
   root: extensionRoot,
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), heicFullRange()],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "../client/src"),

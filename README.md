@@ -4,7 +4,7 @@ BlankAI is an image metadata cleaner focused on privacy-first, browser-only proc
 
 - No uploads
 - No server-side image processing
-- Canvas redraw pipeline that strips embedded metadata by creating a fresh image
+- JPG, PNG and WebP are cleaned without re-encoding, so the pixels stay identical
 - Cloudflare Pages friendly deployment
 
 Repository: [BrittAbdula/blankai-app](https://github.com/BrittAbdula/blankai-app)
@@ -13,7 +13,8 @@ Repository: [BrittAbdula/blankai-app](https://github.com/BrittAbdula/blankai-app
 
 - Scan images for metadata containers (EXIF, GPS, XMP, IPTC, C2PA manifests, PNG text chunks, China's AIGC label) by walking the real file structure
 - Remove that metadata in the browser and re-scan every output to verify nothing carried over
-- Keep the original format by default (PNG stays lossless with transparency, WebP stays WebP), or choose JPEG/PNG/WebP and quality
+- Copy JPG, PNG and WebP pictures unchanged by default, with color profile, orientation and animation, or choose JPEG/PNG/WebP and quality to convert
+- Report files that could not be read or cleaned one by one, and finish the rest of the batch
 - EXIF Viewer for inspecting and editing metadata, with the same provenance scan
 - Image Diff for comparing original and processed output
 - Local Screenshot Redactor: email/phone OCR, face suggestions, manual rectangles and flattened PNG export
@@ -30,14 +31,14 @@ Repository: [BrittAbdula/blankai-app](https://github.com/BrittAbdula/blankai-app
 ## Supported Formats
 
 - Input: JPG, JPEG, PNG, WEBP, AVIF, HEIC, HEIF
-- Output: same as input where the browser can encode it; HEIC and AVIF become JPEG (PNG if transparent); Safari returns PNG for WebP
+- Output: same as input for JPG, PNG and WebP; HEIC and AVIF become JPEG (PNG if transparent); converting other formats to WebP gives PNG in Safari
 
 ## How It Works
 
 1. The browser reads the selected image locally.
 2. `client/src/lib/metadataScan.ts` lists the metadata containers in the file.
-3. The image is decoded (HEIC via heic2any) and drawn onto a canvas.
-4. The canvas is encoded into a fresh file, which contains pixels only.
+3. For JPG, PNG and WebP, `client/src/lib/metadataStrip.ts` copies only the parts needed to show the picture. The compressed image data is not touched.
+4. HEIC, AVIF and format conversions are decoded (HEIC natively in Safari, otherwise via heic2any), drawn onto a canvas and encoded into a new file. Photos with colors beyond sRGB are written in Display P3.
 5. The output is scanned again and the report shows what was removed and whether anything remains.
 
 ## Stack
@@ -69,8 +70,8 @@ Useful commands:
 - `pnpm run preview` previews the Vite client locally
 - `pnpm run start` serves the built app through `server/index.ts`
 - `pnpm run check` runs TypeScript checks
-- `pnpm test` runs metadata scanner and provenance display regressions
-- `pnpm run test:browser` verifies extension encoding and transparency in Chrome (set `CHROME_PATH` outside the default macOS location)
+- `pnpm test` runs metadata scanner, lossless cleaning and provenance display regressions
+- `pnpm run test:browser` verifies website and extension output in Chrome (set `CHROME_PATH` outside the default macOS location)
 - `pnpm run format` runs Prettier
 
 ## Cloudflare Deployment

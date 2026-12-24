@@ -7,7 +7,7 @@ import { AI_LABEL_PLATFORMS, AiLabelFindings, type AiLabelPlatform } from "@/com
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { trackEvent } from "@/lib/analytics";
 import { fetchPublicFile } from "@/lib/imagePreview";
-import { formatBytes, processImage, type ProcessedImageResult } from "@/lib/imageProcessor";
+import { describeImageError, formatBytes, processImage, type ProcessedImageResult } from "@/lib/imageProcessor";
 import { scanMetadata, type MetadataScan } from "@/lib/metadataScan";
 import { breadcrumbJsonLd, webAppJsonLd } from "@/lib/site";
 
@@ -76,8 +76,8 @@ export default function AiInfoRemover() {
       if (id !== job.current) return;
       setResult(copy);
       trackEvent("ai_label_copy_checked", { page: "ai-info-remover" });
-    } catch {
-      if (job.current === id) setError("Your browser could not create a clean copy of this photo. Try a different image or export the original as JPG or PNG.");
+    } catch (problem) {
+      if (job.current === id) setError(describeImageError(problem));
     } finally {
       if (job.current === id) setBusy(null);
     }
@@ -171,7 +171,8 @@ export default function AiInfoRemover() {
                     <a href={result.downloadUrl} download={result.cleanedName} onClick={() => trackEvent("ai_label_download", { page: "ai-info-remover" })} className={primaryButton}><Download aria-hidden className="size-4" /> Download clean copy</a>
                     <p role="status" className="min-w-0 text-sm text-muted-foreground">
                       {result.outputVerified ? "Copy re-scanned." : "Review the output before sharing. The scan could not confirm a clean copy."}
-                      {" "}{result.outputFormat.toUpperCase()} · {formatBytes(result.sizeAfter)}
+                      {" "}{result.outputFormat.toUpperCase()} · {formatBytes(result.sizeAfter)} · {result.lossless ? "original picture kept" : "picture re-encoded"}
+                      {result.notes.map(note => <span key={note} className="block text-amber-200">{note}</span>)}
                     </p>
                   </>
                 ) : (
@@ -180,7 +181,9 @@ export default function AiInfoRemover() {
                       {busy === "clean" ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <FileImage aria-hidden className="size-4" />}
                       {busy === "clean" ? "Cleaning and re-checking…" : "Create clean copy"}
                     </button>
-                    <p className="max-w-md text-sm leading-relaxed text-muted-foreground">Creates a new image and strips embedded metadata, including location and camera details.</p>
+                    <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{original.scan.format === "heif" || original.scan.format === "avif"
+                      ? "Strips embedded metadata, including location and camera details. This format has to be converted, so the picture is compressed again."
+                      : "Strips embedded metadata, including location and camera details. The picture itself is copied exactly."}</p>
                   </>
                 )}
               </div>

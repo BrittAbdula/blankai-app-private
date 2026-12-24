@@ -16,8 +16,10 @@ import {
   X,
 } from "lucide-react";
 import CompareSlider from "@/components/remover/CompareSlider";
+import SkippedFiles, { type SkippedFile } from "@/components/remover/SkippedFiles";
 import { formatBytes, type ProcessedImageResult } from "@/lib/imageProcessor";
-import type { FindingCategory } from "@/lib/metadataScan";
+import type { FindingCategory, MetadataFinding } from "@/lib/metadataScan";
+import { openPendingImageDiff } from "@/lib/pendingImageRoute";
 import { trackEvent } from "@/lib/analytics";
 
 const CATEGORY_STYLE: Record<FindingCategory, string> = {
@@ -49,16 +51,38 @@ export const VERIFY_LINKS = [
 
 function outputSummary(r: ProcessedImageResult) {
   const format = FORMAT_LABEL[r.outputFormat] ?? r.outputFormat.toUpperCase();
-  return r.quality ? `${format} · quality ${r.quality}` : `${format} · lossless`;
+  if (r.lossless) return `${format} · original picture kept`;
+  return r.quality ? `${format} · re-encoded at quality ${r.quality}` : `${format} · re-encoded`;
+}
+
+function FindingTags({ findings }: { findings: MetadataFinding[] }) {
+  return (
+    <>
+      {findings.map((f) => (
+        <span
+          key={f.id}
+          title={f.detail}
+          className={`px-1.5 py-0.5 rounded border text-[10px] ${CATEGORY_STYLE[f.category]}`}
+        >
+          {f.label}
+          {f.detail ? <span className="opacity-70"> · {f.detail}</span> : null}
+        </span>
+      ))}
+    </>
+  );
 }
 
 export default function ProcessingResults({
   results,
+  failed,
   filePreviews,
   onReset,
   page,
 }: {
   results: ProcessedImageResult[];
+  /** Files from the same batch that could not be cleaned. */
+  failed: SkippedFile[];
+  /** One per result, in the same order. */
   filePreviews: string[];
   onReset: () => void;
   page: string;
@@ -86,11 +110,7 @@ export default function ProcessingResults({
     const r = results[0];
     if (!r) return;
     trackEvent("remover_verify_click", { page, image_count: results.length });
-    sessionStorage.setItem(
-      "blankai_verify_clean",
-      JSON.stringify({ dataUrl: r.downloadUrl, name: r.cleanedName, size: r.sizeAfter }),
-    );
-    navigate("/image-diff");
+    openPendingImageDiff(new File([r.blob], r.cleanedName, { type: r.blob.type }), navigate);
   };
 
   const handleDownloadZip = async () => {
@@ -164,6 +184,15 @@ export default function ProcessingResults({
         </button>
       </div>
 
+      {failed.length > 0 && (
+        <div className="px-5 pt-5">
+          <SkippedFiles
+            title={`${failed.length} image${failed.length > 1 ? "s" : ""} could not be cleaned`}
+            files={failed}
+          />
+        </div>
+      )}
+
       {/* Summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-5">
         {[
@@ -210,7 +239,7 @@ export default function ProcessingResults({
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-2">
                 <p className="text-white text-[10px] font-mono-custom truncate leading-tight">{r.cleanedName}</p>
                 <div className="flex items-center justify-between mt-0.5">
-                  <p className="text-cyan text-[10px] font-medium">{r.found.length} removed</p>
+                  <p className="text-cyan text-[10px] font-medium">{r.removed.length} removed</p>
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -224,9 +253,15 @@ export default function ProcessingResults({
                   </button>
                 </div>
               </div>
-              <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-green-500/90 flex items-center justify-center">
-                <CheckCircle2 className="w-3 h-3 text-white" />
-              </div>
+              {r.outputVerified && !r.notes.length ? (
+                <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-green-500/90 flex items-center justify-center">
+                  <CheckCircle2 className="w-3 h-3 text-white" />
+                </div>
+              ) : (
+                <div title="See the file report" className="absolute top-2 right-2 w-5 h-5 rounded-full bg-amber-500 flex items-center justify-center">
+                  <AlertTriangle className="w-3 h-3 text-black" />
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -301,26 +336,34 @@ export default function ProcessingResults({
               <div className="space-y-2 text-xs">
                 <div className="flex items-start gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-green-400 flex-shrink-0 mt-0.5" />
-                  {r.found.length ? (
+                  {r.removed.length ? (
                     <div className="flex flex-wrap gap-1 items-center">
                       <span className="text-green-400 font-medium mr-1">Removed:</span>
-                      {r.found.map((f) => (
-                        <span
-                          key={f.id}
-                          title={f.detail}
-                          className={`px-1.5 py-0.5 rounded border text-[10px] ${CATEGORY_STYLE[f.category]}`}
-                        >
-                          {f.label}
-                          {f.detail ? <span className="opacity-70"> · {f.detail}</span> : null}
-                        </span>
-                      ))}
+                      <FindingTags findings={r.removed} />
                     </div>
                   ) : (
                     <span className="text-muted-foreground">
-                      {r.inputScanStatus === "complete" ? "No supported metadata was found in the original. The new copy is still a fresh export." : "The original scan was incomplete or unsupported; absence of metadata could not be confirmed."}
+                      {r.inputScanStatus === "complete" ? "The original had no metadata that needed removing." : "The original scan was incomplete or unsupported; absence of metadata could not be confirmed."}
                     </span>
                   )}
                 </div>
+
+                {r.kept.length > 0 && (
+                  <div className="flex items-start gap-2">
+                    <Layers className="w-3.5 h-3.5 text-cyan flex-shrink-0 mt-0.5" />
+                    <div className="flex flex-wrap gap-1 items-center">
+                      <span className="text-foreground font-medium mr-1">Kept so the picture looks the same:</span>
+                      <FindingTags findings={r.kept} />
+                    </div>
+                  </div>
+                )}
+
+                {r.notes.map((note) => (
+                  <div key={note} className="flex items-start gap-2 text-amber-200">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
+                    <span>{note}</span>
+                  </div>
+                ))}
 
                 <div className="flex items-start gap-2">
                   {r.outputVerified ? (
@@ -330,7 +373,7 @@ export default function ProcessingResults({
                   )}
                   <span className={r.outputVerified ? "text-muted-foreground" : "text-amber-200"}>
                     {r.outputVerified
-                      ? "Output re-scan: no metadata containers in the new file."
+                      ? "Output re-scan: no personal, AI or provenance metadata in the new file."
                       : r.outputScanStatus !== "complete" ? "Output scan incomplete: clean output could not be verified."
                       : `Output re-scan still found: ${r.residual.map((f) => f.label).join(", ")}.`}
                   </span>
