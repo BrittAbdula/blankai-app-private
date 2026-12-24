@@ -3,11 +3,12 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { defineConfig } from "vite";
+import { stripMediapipeLogging } from "./scripts/vite-strip-mediapipe-logging";
 
 export default defineConfig(({ command }) => ({
   // jsx-loc adds data-loc="file:line" attributes for visual editing. Keep it
   // out of production builds so the prerendered HTML stays lean.
-  plugins: [react(), tailwindcss(), ...(command === "serve" ? [jsxLocPlugin()] : [])],
+  plugins: [react(), tailwindcss(), stripMediapipeLogging(), ...(command === "serve" ? [jsxLocPlugin()] : [])],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),

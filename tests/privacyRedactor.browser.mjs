@@ -34,6 +34,15 @@ try {
       button.click();
     }, text);
   };
+  // The prerendered button is visible before the page script has attached its
+  // handler, so wait for React to own it before clicking.
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll("button")).some(
+      b =>
+        b.textContent.trim() === "Try example" &&
+        Object.keys(b).some(key => key.startsWith("__reactProps"))
+    )
+  );
   await click("Try example");
   await page.waitForSelector('[data-testid="redaction-surface"]');
   assert.equal(
@@ -179,6 +188,14 @@ try {
       "cancelled result must not affect next image"
     );
   }
+  // MediaPipe reports usage to Google when a detector closes; the build removes that.
+  assert.deepEqual(
+    requests
+      .filter(r => new URL(r.url).hostname.endsWith(".pa.googleapis.com"))
+      .map(r => `${r.method} ${r.url}`),
+    [],
+    "scanning must not contact Google's logging host"
+  );
   console.log(
     "PASS: real OCR + face model initialization, manual area, reviewed export, solid pixels, mobile width, clear state; external requests blocked."
   );
