@@ -1,13 +1,14 @@
 type PendingFileWindow = Window & typeof globalThis & {
   __blankai_pending_exif_file?: File;
-  __blankai_pending_file?: File;
+  __blankai_pending_files?: File[];
+  __blankai_pending_diff_file?: File;
 };
 
 export const EXIF_TRANSFER_READY = "blankai-exif-ready";
 export const EXIF_TRANSFER_FILE = "blankai-exif-file";
 export const EXIF_TRANSFER_RECEIVED = "blankai-exif-received";
 export const EXIF_TRANSFER_ERROR = "blankai-exif-error";
-/** Dispatch after stashing a file to load it into an already mounted remover. */
+/** Tells a mounted remover that files are waiting. */
 export const REMOVER_PENDING_UPLOAD_EVENT = "blankai-home-pending-upload";
 const EXIF_TRANSFER_CHANNEL_PREFIX = "blankai-exif-transfer";
 
@@ -15,19 +16,17 @@ function getPendingWindow() {
   return window as PendingFileWindow;
 }
 
-function takePendingFile(key: keyof PendingFileWindow) {
+/** Hand files to the remover, which may already be on the page or still loading. */
+export function sendFilesToRemover(files: File[]) {
+  getPendingWindow().__blankai_pending_files = files;
+  window.dispatchEvent(new Event(REMOVER_PENDING_UPLOAD_EVENT));
+}
+
+export function takePendingRemoverFiles(): File[] {
   const pendingWindow = getPendingWindow();
-  const file = pendingWindow[key];
-  delete pendingWindow[key];
-  return file instanceof File ? file : null;
-}
-
-export function stashPendingRemoverFile(file: File) {
-  getPendingWindow().__blankai_pending_file = file;
-}
-
-export function takePendingRemoverFile() {
-  return takePendingFile("__blankai_pending_file");
+  const files = pendingWindow.__blankai_pending_files ?? [];
+  delete pendingWindow.__blankai_pending_files;
+  return files;
 }
 
 export function stashPendingExifViewerFile(file: File) {
@@ -35,7 +34,23 @@ export function stashPendingExifViewerFile(file: File) {
 }
 
 export function takePendingExifViewerFile() {
-  return takePendingFile("__blankai_pending_exif_file");
+  const pendingWindow = getPendingWindow();
+  const file = pendingWindow.__blankai_pending_exif_file;
+  delete pendingWindow.__blankai_pending_exif_file;
+  return file instanceof File ? file : null;
+}
+
+/** Hand a cleaned copy to Image Diff. Kept in memory because photos exceed storage limits. */
+export function openPendingImageDiff(file: File, navigate: (path: string) => void) {
+  getPendingWindow().__blankai_pending_diff_file = file;
+  navigate("/image-diff");
+}
+
+export function takePendingImageDiffFile() {
+  const pendingWindow = getPendingWindow();
+  const file = pendingWindow.__blankai_pending_diff_file;
+  delete pendingWindow.__blankai_pending_diff_file;
+  return file ?? null;
 }
 
 export function createPendingExifTransferChannel(pendingId: string) {
@@ -47,7 +62,7 @@ export function openPendingRemover(
   file: File,
   navigate: (path: string) => void,
 ) {
-  stashPendingRemoverFile(file);
+  sendFilesToRemover([file]);
   navigate("/#upload");
 }
 

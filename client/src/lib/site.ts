@@ -57,7 +57,7 @@ export function webAppJsonLd(opts: { name: string; path: string; description: st
     description: opts.description,
     applicationCategory: "UtilitiesApplication",
     operatingSystem: "Any (runs in the browser)",
-    browserRequirements: "Requires JavaScript and HTML5 canvas",
+    browserRequirements: "Requires JavaScript",
     isAccessibleForFree: true,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },

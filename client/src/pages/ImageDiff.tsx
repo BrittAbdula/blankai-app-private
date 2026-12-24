@@ -23,6 +23,8 @@ import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { createImagePreviewDataUrl, isPreviewableImageFile } from "@/lib/imagePreview";
+import { residualFindings, scanMetadata, type MetadataScan } from "@/lib/metadataScan";
+import { takePendingImageDiffFile } from "@/lib/pendingImageRoute";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type ViewMode = "sidebyside" | "overlay" | "slider" | "heatmap";
@@ -36,7 +38,7 @@ interface ImageSlot {
   size: number | null;
   width: number | null;
   height: number | null;
-  metadataFields: string[];
+  scan: MetadataScan | null;
 }
 
 interface DiffResult {
@@ -367,11 +369,11 @@ const faqs = [
   },
   {
     q: "Why do identical-looking JPEGs show differences?",
-    a: "JPEG is a lossy format. Re-saving a JPEG — even at the same quality — introduces compression artifacts that change pixel values by 1–5. BlankAI relies on fresh re-encoding for cleaned exports, so small pixel-level differences are expected even when the image still looks visually the same."
+    a: "JPEG is a lossy format. Re-saving a JPEG — even at the same quality — introduces compression artifacts that change pixel values by 1–5. BlankAI copies JPG, PNG and WebP pictures without re-encoding them, so a cleaned copy in the same format should show no pixel differences. Expect small ones after converting HEIC or AVIF, or after choosing another format."
   },
   {
     q: "How do I verify that AI metadata was removed?",
-    a: "Use the Verify Clean flow: after processing your image on the BlankAI home page, click 'Verify Clean' to be brought here with your cleaned image pre-loaded as Image B. Upload your original as Image A, then compare. A successful clean shows hash change, size reduction, and zero metadata fields in Image B."
+    a: "Use the Verify Clean flow: after processing your image on the BlankAI home page, click 'Verify Clean' to be brought here with your cleaned image pre-loaded as Image B. Upload your original as Image A, then compare. The hash changes because the metadata is gone. If the format is the same, the pixels should match exactly."
   },
   {
     q: "Is this a free alternative to paid image comparison software?",
@@ -399,12 +401,39 @@ function FaqItem({ q, a }: { q: string; a: string }) {
   );
 }
 
+/** What the metadata scan found in a compared file. */
+function ScanTags({ scan }: { scan: MetadataScan | null }) {
+  const needed = scan ? scan.findings.filter((f) => !residualFindings(scan).includes(f)) : [];
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {scan?.findings.map((finding) => (
+        <span
+          key={finding.id}
+          className={`px-2 py-0.5 rounded text-[10px] border ${
+            needed.includes(finding)
+              ? "bg-muted/60 text-muted-foreground border-border"
+              : "bg-orange-500/10 text-orange-400 border-orange-500/20"
+          }`}
+        >
+          {finding.label}
+        </span>
+      ))}
+      {scan?.status === "complete" && scan.findings.length === 0 && (
+        <span className="px-2 py-0.5 rounded text-[10px] bg-green-500/10 text-green-400 border border-green-500/20">No metadata found</span>
+      )}
+      {scan?.status !== "complete" && (
+        <span className="px-2 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-300 border border-amber-500/20">Scan incomplete</span>
+      )}
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function ImageDiff() {
   const [, navigate] = useLocation();
 
   const emptySlot = (label: string): ImageSlot => ({
-    file: null, dataUrl: null, isPreparing: false, label, hash: null, size: null, width: null, height: null, metadataFields: []
+    file: null, dataUrl: null, isPreparing: false, label, hash: null, size: null, width: null, height: null, scan: null
   });
 
   const [slotA, setSlotA] = useState<ImageSlot>(emptySlot("Image A — Original"));
@@ -433,39 +462,13 @@ export default function ImageDiff() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Check sessionStorage for Verify Clean data (passed from Home results panel)
+  // A cleaned copy handed over from the remover's results becomes Image B.
   useEffect(() => {
-    const stored = sessionStorage.getItem("blankai_verify_clean");
-    if (stored) {
-      try {
-        const data = JSON.parse(stored);
-        sessionStorage.removeItem("blankai_verify_clean");
-        // Pre-load Image B with the cleaned image
-        setVerifyMode(true);
-        loadSlotFromDataUrl(data.dataUrl, data.name, data.size, "b");
-      } catch {
-        // ignore
-      }
-    }
+    const cleaned = takePendingImageDiffFile();
+    if (!cleaned) return;
+    setVerifyMode(true);
+    void handleFile(cleaned, "b");
   }, []);
-
-  const loadSlotFromDataUrl = async (dataUrl: string, name: string, size: number, which: "a" | "b") => {
-    const img = await loadImageFromDataUrl(dataUrl);
-    const hash = await sha256Short(dataUrl);
-    const slot: ImageSlot = {
-      file: null,
-      dataUrl,
-      isPreparing: false,
-      label: which === "a" ? "Image A — Original" : "Image B — Cleaned",
-      hash,
-      size,
-      width: img.naturalWidth,
-      height: img.naturalHeight,
-      metadataFields: which === "b" ? [] : ["EXIF", "GPS", "XMP"],
-    };
-    if (which === "a") setSlotA(slot);
-    else setSlotB(slot);
-  };
 
   const handleFile = async (file: File, which: "a" | "b") => {
     const preparingSlot: ImageSlot = {
@@ -495,7 +498,7 @@ export default function ImageDiff() {
         size: file.size,
         width: img.naturalWidth,
         height: img.naturalHeight,
-        metadataFields: which === "a" ? ["EXIF", "GPS", "XMP", "IPTC"] : [],
+        scan: await scanMetadata(file),
       };
       if (which === "a") setSlotA(slot);
       else setSlotB(slot);
@@ -696,18 +699,12 @@ export default function ImageDiff() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="rounded-lg border border-border bg-card p-3">
                   <p className="text-xs font-semibold text-muted-foreground mb-2">Image A — Original</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {["EXIF", "GPS", "XMP", "IPTC", "C2PA"].map(tag => (
-                      <span key={tag} className="px-2 py-0.5 rounded text-[10px] bg-orange-500/10 text-orange-400 border border-orange-500/20 font-mono">{tag}</span>
-                    ))}
-                  </div>
+                  <ScanTags scan={slotA.scan} />
                   <p className="text-[10px] text-muted-foreground mt-2">Hash: <span className="font-mono text-foreground">{slotA.hash?.slice(0,16)}…</span></p>
                 </div>
                 <div className="rounded-lg border border-green-500/20 bg-green-500/5 p-3">
-                  <p className="text-xs font-semibold text-green-400 mb-2">Image B — BlankAI Cleaned ✓</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="px-2 py-0.5 rounded text-[10px] bg-green-500/10 text-green-400 border border-green-500/20 font-mono">0 metadata fields</span>
-                  </div>
+                  <p className="text-xs font-semibold text-green-400 mb-2">Image B — Cleaned copy</p>
+                  <ScanTags scan={slotB.scan} />
                   <p className="text-[10px] text-muted-foreground mt-2">Hash: <span className="font-mono text-foreground">{slotB.hash?.slice(0,16)}…</span></p>
                 </div>
               </div>
@@ -847,7 +844,7 @@ export default function ImageDiff() {
             <div>
               <h2 className="font-display font-bold text-xl text-foreground mb-3">Verify AI Metadata Removal — The Proof Is in the Pixels</h2>
               <p className="text-muted-foreground text-sm leading-relaxed">
-                When you process an image with BlankAI's <strong className="text-foreground">AI metadata remover</strong>, the tool creates a fresh cleaned export without EXIF, GPS, XMP, IPTC, and C2PA content credentials. The Image Diff tool lets you <strong className="text-foreground">verify this removal</strong> by comparing the original and cleaned versions. A successful clean usually shows: (1) different SHA-256 hashes, (2) size or encoding changes, (3) scattered pixel changes in the heatmap, and (4) fewer metadata fields in the cleaned output.
+                When you process an image with BlankAI's <strong className="text-foreground">AI metadata remover</strong>, the tool creates a fresh cleaned export without EXIF, GPS, XMP, IPTC, and C2PA content credentials. The Image Diff tool lets you <strong className="text-foreground">verify this removal</strong> by comparing the original and cleaned versions. A successful clean usually shows: (1) different SHA-256 hashes, (2) no personal, AI or provenance fields in the cleaned copy, and (3) no changed pixels when a JPG, PNG or WebP keeps its format.
               </p>
             </div>
 

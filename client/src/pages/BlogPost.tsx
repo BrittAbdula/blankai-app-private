@@ -445,7 +445,7 @@ export default function BlogPostPage() {
                   <span className="font-display font-semibold text-foreground text-sm">Image Diff Tool</span>
                 </div>
                 <p className="text-muted-foreground text-xs leading-relaxed mb-3">
-                  Compare an original and a cleaned copy pixel by pixel to see what re-encoding changed.
+                  Compare an original and a cleaned copy pixel by pixel to see whether anything changed.
                 </p>
                 <Link
                   href="/image-diff"

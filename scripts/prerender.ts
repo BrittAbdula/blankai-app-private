@@ -50,16 +50,16 @@ function buildRoutes(): RouteSpec[] {
   ): RouteSpec => ({ path: p, out: outFile(p), lastmod, changefreq, priority, sitemap: true });
 
   const routes: RouteSpec[] = [
-    r("/", 1.0, "weekly", "2026-11-12"),
-    r("/ai-info-remover", 0.8, "monthly", "2026-11-29"),
+    r("/", 1.0, "weekly", "2026-12-23"),
+    r("/ai-info-remover", 0.8, "monthly", "2026-12-23"),
     r("/exif-viewer", 0.8),
-    r("/image-diff", 0.7),
+    r("/image-diff", 0.7, "monthly", "2026-12-23"),
     r("/screenshot-redactor", 0.8, "monthly", "2026-11-12"),
     ...Object.values(HUBS).map((hub) => r(hub.path, 0.8, "monthly", hub.dateModifiedISO)),
     ...landingPages.map((page) => r(`/${page.slug}`, page.kind === "core" ? 0.9 : 0.8, "monthly", page.dateModifiedISO)),
     r("/blog", 0.7, "weekly", blogPosts.map((post) => post.dateModifiedISO ?? post.dateISO).sort().at(-1)),
     ...blogPosts.map((post) => r(`/blog/${post.slug}`, 0.6, "monthly", post.dateModifiedISO ?? post.dateISO)),
-    r("/privacy", 0.2, "yearly", "2026-11-12"),
+    r("/privacy", 0.2, "yearly", "2026-12-23"),
     r("/terms", 0.2, "yearly", "2026-09-25"),
   ];
   routes.push({ path: "/404", out: "404.html", lastmod: CONTENT_REVIEWED_ISO, changefreq: "yearly", priority: 0, sitemap: false, noindex: true });
@@ -142,7 +142,7 @@ function llmsTxt(): string {
   const lines: string[] = [
     "# BlankAI",
     "",
-    "> BlankAI is a free, browser-only tool to inspect, clean and verify image metadata. It removes EXIF, GPS, XMP, IPTC, C2PA Content Credentials and PNG text chunks from JPG, PNG, WebP, AVIF and HEIC files without uploading them, then re-scans the output to confirm nothing carried over.",
+    "> BlankAI is a free, browser-only tool to inspect, clean and verify image metadata. It removes EXIF, GPS, XMP, IPTC, C2PA Content Credentials and PNG text chunks from JPG, PNG, WebP, AVIF and HEIC files without uploading them. JPG, PNG and WebP pictures are copied without re-encoding. It then re-scans the output to confirm nothing carried over.",
     "",
     "Important limits, stated plainly:",
     "- BlankAI removes file metadata only. It does not remove invisible pixel watermarks such as SynthID, including those added by supported Apple Intelligence tools, Meta's watermark, or visible logos.",

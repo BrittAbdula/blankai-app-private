@@ -98,7 +98,7 @@ try {
   await page.waitForSelector('#home-metadata-group-file');
   assert.ok(requests.some(url => /\/MetadataViewerPanel-/.test(url)), 'metadata panel loaded on demand');
   await page.evaluate(() => [...document.querySelectorAll('button')].find(button => /Remove Metadata\s*\(1\)/.test(button.textContent)).click());
-  await page.waitForFunction(() => document.body.innerText.includes('Output re-scan: no metadata containers in the new file.'));
+  await page.waitForFunction(() => document.body.innerText.includes('Output re-scan: no personal, AI or provenance metadata in the new file.'));
   await page.evaluate(() => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Download').click());
   let files = [];
   for (let attempt = 0; attempt < 50; attempt++) {
