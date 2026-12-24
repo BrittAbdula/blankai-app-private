@@ -5,7 +5,7 @@
  * Design: Dark technical aesthetic (same as Home)
  * Features:
  *  - Upload Image A (Original) and Image B (Cleaned/Modified)
- *  - Verify Clean mode: Image B pre-loaded from sessionStorage (passed from Home results)
+ *  - Verify Clean mode: Image B passed in memory from the Home results
  *  - 4 view modes: Side-by-Side, Overlay, Slider, Heatmap
  *  - Tolerance slider for JPEG noise filtering
  *  - Metadata comparison panel: hash before/after, size, metadata fields

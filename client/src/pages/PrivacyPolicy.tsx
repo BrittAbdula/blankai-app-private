@@ -194,6 +194,12 @@ export default function PrivacyPolicy() {
                 We use A7s to measure site visits, traffic from AI services,
                 how far visitors scroll, and clicks on links to other sites.
               </p>
+              <p>
+                We use Cloudflare Web Analytics to count page views and measure
+                how quickly pages load. It records the page address, the
+                referring page, country, device type, browser, operating system
+                and page load times. It does not set cookies.
+              </p>
             </SubSection>
 
             <SubSection title="3.2 Request Data">
@@ -208,12 +214,11 @@ export default function PrivacyPolicy() {
 
             <SubSection title="3.3 Local Storage">
               <p>
-                BlankAI uses your browser's <code>localStorage</code> and{" "}
-                <code>sessionStorage</code> to temporarily store processing
-                state (e.g., passing a processed image to the Image Diff tool
-                within the same session). This data never leaves your device and
-                is cleared when you close your browser session or clear your
-                browser storage.
+                BlankAI does not save your images or processing state in{" "}
+                <code>localStorage</code> or <code>sessionStorage</code>. When
+                you open an image in another BlankAI tool, such as Image Diff,
+                it is passed in your browser's memory. It never leaves your
+                device and is gone when you close the page.
               </p>
             </SubSection>
           </Section>
@@ -239,19 +244,12 @@ export default function PrivacyPolicy() {
                   </tr>
                 </thead>
                 <tbody className="text-muted-foreground">
-                  <tr className="border-b border-border/50">
+                  <tr>
                     <td className="py-2 pr-4 font-mono text-xs">_ga, _ga_*</td>
                     <td className="py-2 pr-4">
                       Google Analytics: distinguishes visits and sessions
                     </td>
                     <td className="py-2">Up to 2 years</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2 pr-4 font-mono text-xs">theme</td>
-                    <td className="py-2 pr-4">
-                      Stores your dark/light mode preference
-                    </td>
-                    <td className="py-2">1 year</td>
                   </tr>
                 </tbody>
               </table>
@@ -299,6 +297,16 @@ export default function PrivacyPolicy() {
                     <td className="py-2 pr-4">
                       Pages visited, referral information, scroll depth, and
                       outbound link clicks
+                    </td>
+                  </tr>
+                  <tr className="border-b border-border/50">
+                    <td className="py-2 pr-4">Cloudflare Web Analytics</td>
+                    <td className="py-2 pr-4">
+                      Page view and loading speed measurement
+                    </td>
+                    <td className="py-2">
+                      Pages visited, referring page, country, device type,
+                      browser, operating system, page load times
                     </td>
                   </tr>
                 </tbody>
