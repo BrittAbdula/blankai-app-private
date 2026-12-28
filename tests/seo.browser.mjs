@@ -4,6 +4,7 @@ import { access, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import express from 'express';
+import JSZip from 'jszip';
 import puppeteer from 'puppeteer-core';
 
 const root = path.resolve('dist/public');
@@ -29,7 +30,9 @@ try {
   const requests = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setRequestInterception(true);
+  let blockReports = false;
   page.on('request', request => {
+    if (blockReports && /\/(ProcessingResults|MetadataViewerPanel)-/.test(request.url())) return void request.abort();
     requests.push(request.url());
     if (/^https?:/.test(request.url()) && !request.url().startsWith(origin)) void request.abort();
     else void request.continue();
@@ -54,6 +57,15 @@ try {
         schemas: [...doc.querySelectorAll('script[type="application/ld+json"]')].map(node => JSON.parse(node.textContent)),
       };
     }, html);
+    const route = new URL(url).pathname;
+    if (['/instagram-ai-info-label', '/tiktok-ai-generated-label', '/remove-ai-content-credentials',
+        '/remove-metadata-from-chatgpt-images', '/remove-metadata-from-apple-image-playground-images'].includes(route)) {
+      assert.match(html, /href="\/ai-info-remover(?:#tiktok)?"/, route);
+    }
+    if (route === '/ai-info-remover') {
+      assert.match(html, /trainedAlgorithmicMedia/);
+      assert.match(html, /Already labeled/);
+    }
     assert.equal(seo.h1, 1, url);
     assert.equal(seo.canonical, url, url);
     assert.ok(seo.title && seo.description && !seo.noindex, url);
@@ -112,10 +124,121 @@ try {
   assert.ok(requests.some(url => /\/ProcessingResults-/.test(url)), 'results loaded on demand');
   console.log('PASS: upload, lazy metadata/results, clean output re-scan and JPEG download');
 
+  const summary = '[aria-label="AI label summary"]';
+  const marked = path.resolve('client/public/examples/ai-label-crane.png');
+  const jpeg = path.resolve('client/public/sample.jpg');
+  const mockEvents = () => page.evaluate(() => {
+    window.events = [];
+    window.gtag = (_, name, params) => window.events.push({ name, params });
+  });
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
+  await page.goto(origin, { waitUntil: 'networkidle0' });
+  await mockEvents();
+  assert.ok(await page.$eval('a[href="/ai-info-remover"]', el => el.getBoundingClientRect().top < innerHeight));
+  await (await page.$('input[type=file]')).uploadFile(marked);
+  await page.waitForSelector(summary);
+  assert.match(await page.$eval(summary, el => el.textContent), /Created with generative AI.*signature unverified/);
+  await page.waitForSelector('#home-metadata-group-file');
+  await page.waitForFunction(() => document.fonts.status === 'loaded');
+  await new Promise(resolve => setTimeout(resolve, 550));
+  const position = await page.evaluate(selector => {
+    const button = [...document.querySelectorAll('button')].find(b => /Remove Metadata\s*\(1\)/.test(b.textContent));
+    return [document.querySelector(selector).getBoundingClientRect().top, button.getBoundingClientRect().bottom];
+  }, summary);
+  assert.ok(position[0] > 64 && position[1] <= 844, 'summary and clean action visible after EXIF viewer mounts ' + position);
+  await page.click('::-p-text(Why might this be labeled AI?)');
+  await page.click('::-p-text(Already labeled)');
+  await page.waitForFunction(() => document.body.innerText.includes('Account Status'));
+  await page.click('::-p-text(Why might this be labeled AI?)');
+  await page.evaluate(() => {
+    const start = [...document.querySelectorAll('button')].find(b => /Remove Metadata\s*\(1\)/.test(b.textContent));
+    start.scrollIntoView({ block: 'center', behavior: 'instant' });
+    window.framesSeen = [];
+    const measure = () => {
+      const stage = document.querySelector('[data-stage]')?.dataset.stage;
+      window.framesSeen.push([stage, document.querySelector('#features').getBoundingClientRect().top]);
+      if ([...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Download')) {
+        window.downloadReady = true;
+      } else requestAnimationFrame(measure);
+    };
+    start.click();
+    requestAnimationFrame(measure);
+  });
+  await page.waitForFunction(() => window.downloadReady);
+  const layout = await page.evaluate(() => {
+    const download = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Download');
+    const rect = download.getBoundingClientRect();
+    return { frames: window.framesSeen.length, minTop: Math.min(...window.framesSeen.map(frame => frame[1])),
+      download: [rect.top, rect.bottom], events: window.events };
+  });
+  assert.ok(layout.frames > 1 && layout.minTop >= 844, JSON.stringify(layout));
+  assert.ok(layout.download[0] > 60 && layout.download[1] < 844, JSON.stringify(layout));
+  for (const name of ['ai_label_entry_viewed', 'ai_label_explanation_opened', 'ai_label_review_opened']) {
+    assert.ok(layout.events.some(e => e.name === name && e.params.input_source === 'user'), name);
+  }
+  console.log('PASS: mobile label guidance, stable processing area and visible download', layout.minTop, layout.download);
+
+  await page.goto(origin + '/tiktok-ai-generated-label', { waitUntil: 'networkidle0' });
+  await mockEvents();
+  const selectMixed = async good => page.evaluate(async good => {
+    const dt = new DataTransfer();
+    const image = await (await fetch('/sample.jpg')).blob();
+    dt.items.add(new File([image.slice(0, 40)], 'PRIVATE-corrupt.jpg', { type: 'image/jpeg' }));
+    if (good) dt.items.add(new File([image], 'PRIVATE-ok.jpg', { type: 'image/jpeg' }));
+    const input = document.querySelector('input[type=file]');
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, good);
+  await selectMixed(true);
+  await page.waitForSelector(summary + ' li button');
+  await page.click(summary + ' li button');
+  assert.equal(await page.$eval('section select', select => select.value), 'tiktok');
+  const startBatch = () => page.evaluate(() => [...document.querySelectorAll('button')].find(b => /Remove Metadata\s*\(\d+\)/.test(b.textContent)).click());
+  await startBatch();
+  await page.waitForSelector('[data-stage=done] button');
+  await page.click('::-p-text(New batch)');
+  await selectMixed(false);
+  await page.waitForSelector(summary);
+  await startBatch();
+  await page.waitForSelector('[data-stage=error]');
+  const events = await page.evaluate(() => window.events);
+  const failures = events.filter(e => e.name === 'remover_file_failed' && e.params.failure_stage === 'decode');
+  assert.deepEqual(failures.map(f => f.params.outcome), ['partial', 'failed']);
+  assert.equal(failures[0].params.batch_size, '2-5');
+  assert.equal(failures[0].params.input_format, 'jpeg');
+  assert.ok(events.some(e => e.name === 'remover_processing_completed' && e.params.failed_count === 1));
+  assert.equal(events.filter(e => e.name === 'remover_processing_failed').length, 1);
+  assert.doesNotMatch(JSON.stringify(events), /PRIVATE|\.jpg|GPS|damaged|ChatGPT|trainedAlgorithmicMedia/);
+  console.log('PASS: TikTok default, partial and total failure analytics without private file details');
+
+  await page.goto(origin, { waitUntil: 'networkidle0' });
+  await page.evaluate(async () => {
+    const dt = new DataTransfer();
+    const b = await (await fetch('/examples/ai-label-crane-preview.webp')).blob();
+    for (let i = 0; i < 21; i++) dt.items.add(new File([b], 'pic-' + i + '.webp', { type: b.type }));
+    const input = document.querySelector('[data-hero-picker]');
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.waitForFunction(selector => document.querySelectorAll(selector + ' li').length === 20, {}, summary);
+  assert.match(await page.$eval('[role=alert]', el => el.textContent), /pic-20/);
+  await startBatch();
+  await page.waitForSelector('::-p-text(Download ZIP)');
+  await page.click('::-p-text(Download ZIP)');
+  const zipPath = path.join(downloads, 'blankai-cleaned-20-images.zip');
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if (await access(zipPath).then(() => true, () => false)) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  const zip = await JSZip.loadAsync(await readFile(zipPath));
+  assert.equal(Object.values(zip.files).filter(file => !file.dir).length, 20);
+  console.log('PASS: homepage 20-photo limit, ZIP saved and 20 files verified');
+
   // Compare a real marked PNG with its downloaded copy through the label tool.
   const labelToolUrl = origin + '/ai-info-remover';
   assert.ok(urls.some(url => new URL(url).pathname === '/ai-info-remover'), 'label tool in sitemap');
   await page.goto(labelToolUrl, { waitUntil: 'networkidle0' });
+  await mockEvents();
   const signalTable = 'table[aria-label="Embedded label signals"]';
   await page.click('::-p-text(Try sample photo)');
   await page.waitForFunction(selector =>
@@ -163,6 +286,30 @@ try {
   assert.deepEqual(await workflowRow(), ['AI tool or workflow', 'Not found'], 'fresh scan of downloaded PNG');
   console.log('PASS: mobile label tool, platform switch, marked PNG, comparison and downloaded clean copy');
 
+  assert.deepEqual(await page.evaluate(() => window.events.filter(e => e.name === 'ai_label_scan_completed').map(e => e.params.input_source)), ['sample', 'user', 'user']);
+  await labelInput.uploadFile(jpeg, marked);
+  await page.waitForSelector(summary + ' li:nth-child(2) button');
+  await page.click(summary + ' li:nth-child(2) button');
+  assert.match(await page.$eval(signalTable, t => t.textContent), /trainedAlgorithmicMedia/);
+  await page.click('::-p-aria(Create clean copy[role="button"])');
+  await page.waitForSelector('a[download]');
+  await page.click(summary + ' li:first-child button');
+  assert.equal(await page.$('a[download]'), null, 'no stale download after switching photos');
+  assert.doesNotMatch(await page.$eval(signalTable, t => t.textContent), /trainedAlgorithmicMedia/);
+  await page.evaluate(async () => {
+    const input = document.querySelector('#label-photo');
+    const dt = new DataTransfer();
+    dt.items.add(new File(['bad'], 'bad.txt'));
+    const b = await (await fetch('/examples/ai-label-crane-preview.webp')).blob();
+    for (let i = 0; i < 21; i++) dt.items.add(new File([b], i + '-long-name.webp'));
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.waitForFunction(selector => document.querySelectorAll(selector + ' li').length === 20, {}, summary);
+  assert.match(await page.$eval('[role=alert]', el => el.textContent), /bad.txt.*20-long-name/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  console.log('PASS: batch file switching, stale copy protection, sample attribution and 20-photo limit');
+
   await page.setViewport({ width: 1440, height: 1000 });
   await page.goto(`${origin}/exif-viewer`, { waitUntil: 'networkidle0' });
   assert.equal(await page.$$eval('#exif-viewer-sd', nodes => nodes.length), 1);
@@ -173,6 +320,32 @@ try {
   await page.waitForSelector('#exif-viewer-sd');
   assert.equal(await page.$$eval('#exif-viewer-sd', nodes => nodes.length), 1);
   console.log('PASS: EXIF schema stays unique across cold load and SPA navigation');
+
+  // An open tab may lose deferred assets when a new build replaces them.
+  await page.setViewport({ width: 320, height: 667, isMobile: true, hasTouch: true });
+  await page.setCacheEnabled(false);
+  blockReports = true;
+  await page.goto(origin, { waitUntil: 'networkidle0' });
+  await mockEvents();
+  await (await page.$('[data-hero-picker]')).uploadFile(marked);
+  await page.waitForSelector(summary);
+  await page.waitForFunction(() => document.body.innerText.includes('The detailed viewer could not load'));
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth), 'no narrow screen overflow');
+  await startBatch();
+  const fallback = await page.waitForSelector('[data-stage=done] a[download]');
+  assert.equal(await fallback.evaluate(link => link.download), 'ai-label-crane-clean.png');
+  await fallback.click();
+  const fallbackFile = path.join(downloads, 'ai-label-crane-clean.png');
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if (await access(fallbackFile).then(() => true, () => false)) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  const fallbackBytes = await readFile(fallbackFile);
+  assert.equal(fallbackBytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.ok(!fallbackBytes.includes(Buffer.from('caBX')));
+  assert.ok(await page.evaluate(() => window.events.some(e => e.name === 'remover_report_failed')));
+  blockReports = false;
+  console.log('PASS: 320px viewport, missing viewer and report scripts, clean PNG still downloadable');
 
   requests.length = 0;
   await page.goto(`${origin}/blog`, { waitUntil: 'networkidle0' });

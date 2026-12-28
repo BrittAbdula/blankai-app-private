@@ -48,6 +48,7 @@ const STATUS_UI: Record<LayerStatus, { label: string; className: string }> = {
 };
 
 function ActionCell({ action, status }: Pick<LayerRow, "action" | "status">) {
+  if (action === "unknown") return <span className="text-muted-foreground">Not verified</span>;
   if (action === "removed")
     return (
       <span className="inline-flex items-center gap-1.5 text-green-400 font-medium whitespace-nowrap">

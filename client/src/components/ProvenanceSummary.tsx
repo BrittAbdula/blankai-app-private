@@ -79,18 +79,18 @@ export default function ProvenanceSummary({ scan, title = "What this file carrie
           <ul className="space-y-1">
             {hints.c2pa && (
               <li>
-                C2PA manifest container detected; signature not verified
-                {hints.c2paMentions.length ? `; it mentions ${hints.c2paMentions.join(", ")}` : ""}.
+                C2PA manifest container detected · signature not verified
+                {hints.c2paMentions.length ? ` · mentions ${hints.c2paMentions.join(", ")}` : ""}.
               </li>
             )}
             {hints.aiSourceType && <li>IPTC digital source type: {hints.aiSourceType}.</li>}
             {hints.cnAigcLabel && (
-              <li>China AIGC implicit label (GB 45438-2025). Removing it is prohibited in mainland China.</li>
+              <li>China AIGC implicit label (GB 45438-2025). Keep the original and follow applicable disclosure rules.</li>
             )}
             {hints.watermarkLikely.length > 0 && (
               <li>
-                The generator named here also applies {hints.watermarkLikely.join("; ")}. That watermark is in the pixels and is
-                not removed by cleaning metadata.
+                Possible pixel watermark · {hints.watermarkLikely.join(", ")}. This scan does not check pixels.
+                Cleaning metadata cannot confirm or remove a pixel watermark.
               </li>
             )}
           </ul>

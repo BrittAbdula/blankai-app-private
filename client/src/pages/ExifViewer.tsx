@@ -1097,9 +1097,10 @@ export default function ExifViewer() {
                                   className="flex items-center gap-1.5 rounded-lg gradient-cyan px-3 py-1.5 text-xs font-bold text-navy transition-opacity hover:opacity-90"
                                 >
                                   <Zap className="w-3 h-3" />
-                                  Remove GPS
+                                  Open full metadata remover
                                 </button>
                               </div>
+                              <p className="mt-2 text-xs text-muted-foreground">Cleaning removes GPS and other metadata, including embedded Content Credentials.</p>
                             </div>
                           </div>
                         )}

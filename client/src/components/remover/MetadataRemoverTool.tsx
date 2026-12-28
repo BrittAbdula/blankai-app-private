@@ -25,14 +25,44 @@ import type { ExifResult } from "@/lib/exifReader";
 import { detectFormat, scanMetadata, type MetadataScan } from "@/lib/metadataScan";
 import ProvenanceSummary from "@/components/ProvenanceSummary";
 import SkippedFiles, { type SkippedFile } from "@/components/remover/SkippedFiles";
-import { createImagePreviewDataUrl } from "@/lib/imagePreview";
+import { toPreviewBlob } from "@/lib/imagePreview";
+import { batchContext, trackFileProblem } from "@/lib/removerAnalytics";
+import { StagedLabelReport, MAX_FILES } from "./LabelReport";
 import { REMOVER_PENDING_UPLOAD_EVENT, takePendingRemoverFiles } from "@/lib/pendingImageRoute";
 import { trackEvent } from "@/lib/analytics";
+import type { ResultsProps } from "./ProcessingResults";
 
-const MetadataViewerPanel = lazy(() => import("@/components/MetadataViewerPanel"));
-const ProcessingResults = lazy(() => import("@/components/remover/ProcessingResults"));
+const MetadataViewerPanel = lazy(() => import("@/components/MetadataViewerPanel").catch(() => ({
+  default: () => <p role="status" className="text-sm text-muted-foreground">The detailed viewer could not load. You can still clean your photos.</p>,
+})));
+const loadResults = () => import("@/components/remover/ProcessingResults");
+const ProcessingResults = lazy(() => loadResults().catch(() => ({ default: DownloadFallback })));
 
-const MAX_FILES = 20;
+// A tab can outlive a build. Keep the copies accessible if the report chunk is gone.
+function DownloadFallback({ results, failed, onReset, page }: ResultsProps) {
+  useEffect(() => {
+    trackEvent("remover_report_failed", { page, image_count: results.length, failure_stage: "report" });
+  }, [page, results]);
+  return (
+    <section className="space-y-4 rounded-xl border border-border bg-card p-5 text-sm">
+      <h3 className="font-display text-lg font-semibold">Your copies are ready</h3>
+      <p role="status">The full report could not load. Download your files individually before refreshing.</p>
+      <SkippedFiles title="Could not clean" files={failed} />
+      {results.map((result, i) => (
+        <div key={i}>
+          <a href={result.downloadUrl} download={result.cleanedName} className="inline-block break-all py-2 font-semibold text-cyan underline"
+            onClick={() => trackEvent("remover_download", { page, mode: "single", image_count: 1 })}>
+            Download {result.cleanedName}
+          </a>
+          <p className={result.outputVerified ? "text-muted-foreground" : "text-amber-200"}>
+            {result.outputVerified ? "Output re-scan passed." : "Clean output could not be confirmed. Check this file before sharing."}
+          </p>
+        </div>
+      ))}
+      <button type="button" className="rounded-lg border border-border px-4 py-2" onClick={onReset}>New batch</button>
+    </section>
+  );
+}
 
 type Stage = "idle" | "staged" | "processing" | "done" | "error";
 
@@ -41,7 +71,7 @@ export interface MetadataRemoverToolProps {
   page?: string;
   /** Default output format for this page (e.g. "jpeg" on the HEIC to JPG page). */
   defaultFormat?: OutputFormat;
-  /** Accept files handed over from the EXIF Viewer ("Remove GPS" / "Remove all"). */
+  /** Accept files handed over from the EXIF Viewer (full metadata removal). */
   acceptPending?: boolean;
   /** Headline shown inside the empty drop zone. */
   dropLabel?: string;
@@ -60,9 +90,9 @@ const QUALITY_OPTIONS: { value: number; label: string }[] = [
   { value: 0.82, label: "Smaller file (82)" },
 ];
 
-async function isSupportedImage(file: File): Promise<boolean> {
+async function inputFormat(file: File) {
   const header = new Uint8Array(await file.slice(0, 32).arrayBuffer());
-  return detectFormat(header) !== "unknown";
+  return detectFormat(header);
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -80,6 +110,21 @@ export default function MetadataRemoverTool({
   const [isDragging, setIsDragging] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [filePreviews, setFilePreviews] = useState<string[]>([]);
+  const selectionId = useRef(0);
+  const previewUrls = useRef(new Set<string>());
+  useEffect(() => () => {
+    selectionId.current++;
+    previewUrls.current.forEach(url => URL.revokeObjectURL(url));
+    previewUrls.current.clear();
+  }, []);
+  useEffect(() => {
+    previewUrls.current.forEach(url => {
+      if (!filePreviews.includes(url)) {
+        URL.revokeObjectURL(url);
+        previewUrls.current.delete(url);
+      }
+    });
+  }, [filePreviews]);
   const [preparingFiles, setPreparingFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [results, setResults] = useState<ProcessedImageResult[]>([]);
@@ -88,7 +133,6 @@ export default function MetadataRemoverTool({
   const [skipped, setSkipped] = useState<SkippedFile[]>([]);
   /** Files in the batch that could not be cleaned. */
   const [failed, setFailed] = useState<SkippedFile[]>([]);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [processingStep, setProcessingStep] = useState(0);
   const [singleFileMetadata, setSingleFileMetadata] = useState<ExifResult | null>(
     null,
@@ -107,9 +151,16 @@ export default function MetadataRemoverTool({
       return;
     }
     let cancelled = false;
-    void Promise.all(files.map((file) => scanMetadata(file).catch(() => null))).then((scans) => {
-      if (!cancelled) setStagedScans(scans);
-    });
+    void loadResults().catch(() => {});
+    // Bound peak memory to one input buffer, even for a 20-photo carousel.
+    void (async () => {
+      const scans: (MetadataScan | null)[] = [];
+      for (const file of files) {
+        scans.push(await scanMetadata(file).catch(() => null));
+        if (cancelled) return;
+      }
+      setStagedScans(scans);
+    })();
     return () => {
       cancelled = true;
     };
@@ -151,8 +202,7 @@ export default function MetadataRemoverTool({
         if (cancelled) return;
         setSingleFileMetadata(result);
       })
-      .catch(error => {
-        console.error(error);
+      .catch(() => {
         if (cancelled) return;
         setSingleFileMetadataError(
           "Could not inspect this file's metadata preview. You can still remove metadata safely.",
@@ -168,15 +218,12 @@ export default function MetadataRemoverTool({
     };
   }, [files, stage]);
 
-  const generatePreviews = (selectedFiles: File[]): Promise<string[]> => {
-    return Promise.all(selectedFiles.map((file) => createImagePreviewDataUrl(file, file.name)));
-  };
-
   const handleFilesSelected = useCallback(async (
     selectedFiles: File[],
     options?: { replace?: boolean },
   ) => {
-    if (!selectedFiles.length) return;
+    if (!selectedFiles.length || stage === "processing") return;
+    const id = ++selectionId.current;
     const shouldReplace = options?.replace ?? false;
     // Clear the input so the same file can be chosen again next time.
     const selection = [...selectedFiles];
@@ -190,14 +237,19 @@ export default function MetadataRemoverTool({
     const fresh = selection.filter(
       f => !existingKeys.has(`${f.name}-${f.size}`)
     );
-    const supported = await Promise.all(fresh.map(f => isSupportedImage(f).catch(() => false)));
-    const usable = fresh.filter((_, i) => supported[i]);
+    const formats = await Promise.all(fresh.map(file => inputFormat(file).catch(() => null)));
+    if (id !== selectionId.current) return;
+    const usable = fresh.filter((_, i) => formats[i] && formats[i] !== "unknown");
+    const context = batchContext(page, [...existing, ...fresh], format);
+    fresh.forEach((file, i) => {
+      if (!formats[i]) trackFileProblem(context, file, { stage: "read", source: "unknown", mode: "unknown" }, "skipped");
+    });
     const incoming = usable.slice(0, MAX_FILES - existing.length);
     const leftOut: SkippedFile[] = [
-      ...fresh.filter((_, i) => !supported[i]).map(f => ({
+      ...fresh.flatMap((f, i) => formats[i] && formats[i] !== "unknown" ? [] : [{
         name: f.name,
-        reason: "Not a JPG, PNG, WebP, HEIC or AVIF image, or the file is damaged.",
-      })),
+        reason: formats[i] ? "Not a JPG, PNG, WebP, HEIC or AVIF image, or the file is damaged." : "Unable to read this file. Save a local copy and try again.",
+      }]),
       ...usable.slice(incoming.length).map(f => ({
         name: f.name,
         reason: `A batch holds up to ${MAX_FILES} images. Add the rest in a new batch.`,
@@ -211,40 +263,51 @@ export default function MetadataRemoverTool({
         over_limit_count: usable.length - incoming.length,
       });
     }
-    if (!incoming.length) return;
+    if (!incoming.length) {
+      setPreparingFiles([]);
+      return;
+    }
 
     const merged = [...existing, ...incoming];
 
     trackEvent("remover_files_selected", {
-      page,
+      ...batchContext(page, merged, format),
       source: shouldReplace ? "replace" : stage === "staged" ? "append" : "new",
       incoming_count: incoming.length,
       total_count: merged.length,
     });
 
     setPreparingFiles(incoming);
-    setErrorMsg(null);
 
-    try {
-      const incomingPreviews = await generatePreviews(incoming);
-
-      setFiles(merged);
-      setFilePreviews([...existingPreviews, ...incomingPreviews]);
-      setStage("staged");
-      setResults([]);
-    } catch (err) {
-      console.error(err);
-      setErrorMsg("Could not prepare image preview. Please try a different file.");
-      setStage("error");
-    } finally {
-      setPreparingFiles([]);
+    const previews: Blob[] = [];
+    for (const file of incoming) {
+      const source = formats[fresh.indexOf(file)]!;
+      // Keep File-backed URLs for native formats. Convert HEIC previews one at a time.
+      const preview = source === "heif" ? await toPreviewBlob(file, file.name) : file;
+      if (id !== selectionId.current) return;
+      previews.push(preview);
     }
-  }, [filePreviews, files, page, stage]);
+    const incomingPreviews = previews.map((blob, i) => {
+      try {
+        const url = URL.createObjectURL(blob);
+        previewUrls.current.add(url);
+        return url;
+      } catch {
+        const file = incoming[i];
+        trackFileProblem(context, file, { stage: "preview", source: formats[fresh.indexOf(file)]!, mode: "unknown" }, "preview_only");
+        return "";
+      }
+    });
+    setStagedScans([]);
+    setFiles(merged);
+    setFilePreviews([...existingPreviews, ...incomingPreviews]);
+    setStage("staged");
+    setResults([]);
+    setPreparingFiles([]);
+  }, [filePreviews, files, format, page, stage]);
 
   const bringIntoView = useCallback(() => {
-    window.setTimeout(() => {
-      rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 160);
+    requestAnimationFrame(() => rootRef.current?.scrollIntoView({ behavior: "instant", block: "start" }));
   }, []);
 
   // Load files handed over from the EXIF Viewer, the hero picker or the sample card.
@@ -282,25 +345,33 @@ export default function MetadataRemoverTool({
   }, [bringIntoView, handleFilesSelected, stage]);
 
   const startProcessing = async () => {
-    trackEvent("remover_processing_started", {
-      page,
-      image_count: files.length,
-      output_format: format,
-    });
+    const id = ++selectionId.current;
+    const context = batchContext(page, files, format);
+    trackEvent("remover_processing_started", { ...context, image_count: files.length });
+    rootRef.current?.scrollIntoView({ behavior: "instant", block: "start" });
     setStage("processing");
     setProcessingStep(0);
     setProgress({ current: 0, total: files.length });
     const outcomes = await processImages(files, { format, quality }, (current, total) => {
       setProgress({ current, total });
     });
+    if (id !== selectionId.current) return;
     const processed: ProcessedImageResult[] = [];
     const previews: string[] = [];
     const failures: SkippedFile[] = [];
+    const allFailed = outcomes.every(outcome => "error" in outcome);
     outcomes.forEach((outcome, i) => {
       if ("result" in outcome) {
-        processed.push(outcome.result);
+        const r = outcome.result;
+        if (!r.outputVerified) {
+          trackFileProblem(context, outcome.file, {
+            stage: "verify", source: r.inputFormat, mode: r.lossless ? "lossless" : "reencode", pixels: r.width * r.height,
+          }, "unverified");
+        }
+        processed.push(r);
         previews.push(filePreviews[i] ?? "");
       } else {
+        trackFileProblem(context, outcome.file, outcome.diagnostic, allFailed ? "failed" : "partial");
         failures.push({ name: outcome.file.name, reason: outcome.error });
       }
     });
@@ -309,28 +380,29 @@ export default function MetadataRemoverTool({
     setResults(processed);
     setResultPreviews(previews);
     if (!processed.length) {
-      setErrorMsg(null);
       setStage("error");
       trackEvent("remover_processing_failed", {
-        page,
+        ...context,
+        failed_count: failures.length,
         image_count: files.length,
       });
       return;
     }
     setStage("done");
     trackEvent("remover_processing_completed", {
-      page,
+      ...context,
+      partial_failure: failures.length > 0,
       image_count: processed.length,
       failed_count: failures.length,
       lossless_count: processed.filter((r) => r.lossless).length,
       metadata_blocks: processed.reduce((sum, r) => sum + r.found.length, 0),
-      gps_found: processed.some((r) => r.found.some((f) => f.id === "gps")),
-      c2pa_found: processed.some((r) => r.hints.c2pa),
       verified: processed.every((r) => r.outputVerified),
     });
   };
 
   const reset = () => {
+    selectionId.current++;
+    setPreparingFiles([]);
     setStage("idle");
     setFiles([]);
     setFilePreviews([]);
@@ -338,7 +410,6 @@ export default function MetadataRemoverTool({
     setResultPreviews([]);
     setSkipped([]);
     setFailed([]);
-    setErrorMsg(null);
     setSingleFileMetadata(null);
     setSingleFileMetadataLoading(false);
     setSingleFileMetadataError(null);
@@ -364,6 +435,8 @@ export default function MetadataRemoverTool({
       reset();
       return;
     }
+    selectionId.current++;
+    setStagedScans([]);
     setFiles(newFiles);
     setFilePreviews(newPreviews);
   };
@@ -390,7 +463,7 @@ export default function MetadataRemoverTool({
   const outputNote = asksForSmallerFile({ format, quality })
     ? "Every picture is compressed again to make a smaller file."
     : !converts
-      ? "The picture is copied exactly. Only the metadata is taken out."
+      ? "Only metadata is removed when the file supports an exact copy."
       : format === "auto"
         ? "HEIC and AVIF photos become JPEG, so they are compressed again. JPG, PNG and WebP pictures are copied exactly."
         : "Files in another format are converted, so their picture is re-encoded and an animation keeps only its first frame.";
@@ -399,7 +472,12 @@ export default function MetadataRemoverTool({
   const currentIdx = Math.min(progress.current, progress.total - 1);
 
   return (
-    <div ref={rootRef} className="w-full scroll-mt-24">
+    <div
+      ref={rootRef}
+      data-stage={stage}
+      className="w-full scroll-mt-24"
+      style={stage === "processing" || stage === "done" || stage === "error" ? { minHeight: "calc(100dvh - 6rem)", overflowAnchor: "none" } : undefined}
+    >
       {/* ── Persistent hidden file input — always in DOM so inputRef never goes stale ── */}
       <input
         ref={inputRef}
@@ -531,7 +609,7 @@ export default function MetadataRemoverTool({
                 <span className="font-display font-semibold text-foreground text-sm">
                   {files.length} image{files.length > 1 ? "s" : ""} ready
                 </span>
-                <span className="text-muted-foreground text-xs">
+                <span className="hidden text-muted-foreground text-xs sm:inline">
                   — review before processing
                 </span>
               </div>
@@ -546,10 +624,16 @@ export default function MetadataRemoverTool({
 
             {/* Thumbnail grid */}
             <div className="p-4">
-              <div className="grid grid-cols-2 gap-3">
+              <div className={files.length > 1 ? "grid max-h-32 grid-cols-3 gap-2 overflow-y-auto sm:max-h-44 sm:grid-cols-5" : "grid grid-cols-2 gap-3"}>
                 {filePreviews.map((src, i) => (
                   <div
                     key={i}
+                    onErrorCapture={() => {
+                      const file = files[i];
+                      void inputFormat(file).catch(() => "unknown" as const).then(source =>
+                        trackFileProblem(batchContext(page, files, format), file, { stage: "preview", source, mode: "unknown" }, "preview_only"),
+                      );
+                    }}
                     className="relative group aspect-square rounded-lg overflow-hidden border border-border bg-muted/30"
                     style={{
                       animation: `scaleIn 0.25s cubic-bezier(0.175,0.885,0.32,1.275) ${i * 0.04}s both`,
@@ -572,7 +656,7 @@ export default function MetadataRemoverTool({
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
-                    <div className="absolute bottom-0 left-0 right-0 bg-black/60 px-1.5 py-0.5 pr-20">
+                    <div className="absolute bottom-0 left-0 right-0 bg-black/60 px-1.5 py-0.5 pr-9">
                       <p className="text-white text-[9px] truncate font-mono-custom">
                         {files[i]?.name}
                       </p>
@@ -591,6 +675,12 @@ export default function MetadataRemoverTool({
                   </button>
                 )}
               </div>
+            </div>
+
+            <div className="mx-4 mb-4 min-h-20">
+              {stagedScans.length === files.length ? (
+                <StagedLabelReport files={files} scans={stagedScans} page={page} />
+              ) : <p role="status" className="py-3 text-xs text-muted-foreground">Checking embedded AI labels locally…</p>}
             </div>
 
             {/* Output options */}
@@ -631,13 +721,13 @@ export default function MetadataRemoverTool({
             <p className="px-4 pb-3 text-xs leading-relaxed text-muted-foreground">{outputNote}</p>
 
             {/* Start button */}
-            <div className="px-4 pb-4 flex items-center gap-3">
+            <div className="px-4 pb-4 flex flex-wrap items-center gap-3">
               <button
                 onClick={startProcessing}
-                className="flex-1 flex items-center justify-center gap-2.5 py-3 rounded-xl gradient-cyan text-navy font-display font-bold text-base hover:opacity-90 active:scale-[0.98] transition-all"
+                className="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl gradient-cyan text-navy font-display font-bold text-sm sm:gap-2.5 sm:text-base hover:opacity-90 active:scale-[0.98] transition-all"
                 style={{ boxShadow: "0 0 20px oklch(0.82 0.18 196 / 0.3)" }}
               >
-                <Zap className="w-4 h-4" />
+                <Zap className="hidden size-4 min-[360px]:block" />
                 Remove Metadata
                 <span className="font-mono-custom font-normal text-sm opacity-70">
                   ({files.length})
@@ -645,23 +735,24 @@ export default function MetadataRemoverTool({
               </button>
               <button
                 onClick={reset}
-                className="px-4 py-3 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:border-cyan/30 transition-colors text-sm"
+                className="px-2.5 py-3 rounded-xl border border-border text-muted-foreground hover:text-foreground hover:border-cyan/30 transition-colors text-sm sm:px-4"
               >
                 Cancel
               </button>
             </div>
           </div>
 
-          {stagedScans.length === files.length &&
-            stagedScans.map((scan, i) =>
-              scan ? (
-                <ProvenanceSummary
-                  key={`${files[i]?.name}-${i}`}
-                  scan={scan}
-                  title={files.length > 1 ? `Found in ${files[i]?.name}` : "Found in this file"}
-                />
-              ) : null,
-            )}
+          {files.length === 1 && stagedScans[0] && (
+            <ProvenanceSummary scan={stagedScans[0]} title="Found in this file" />
+          )}
+          {files.length > 1 && stagedScans.length === files.length && (
+            <details className="space-y-3">
+              <summary className="cursor-pointer text-sm text-cyan">All metadata by file</summary>
+              {stagedScans.map((scan, i) => scan && (
+                <ProvenanceSummary key={i} scan={scan} title={`Found in ${files[i].name}`} />
+              ))}
+            </details>
+          )}
 
           {files.length === 1 && (
             singleFileMetadata ? (
@@ -895,7 +986,6 @@ export default function MetadataRemoverTool({
               <p className="font-display font-semibold text-foreground text-sm">
                 {failed.length ? "No clean copy could be made" : "Something went wrong"}
               </p>
-              {errorMsg && <p className="text-muted-foreground text-xs mt-0.5">{errorMsg}</p>}
             </div>
           </div>
           {failed.length > 0 && (

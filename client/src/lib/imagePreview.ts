@@ -79,7 +79,7 @@ async function hasHeicSignature(file: Blob) {
   return false;
 }
 
-async function toPreviewBlob(file: Blob | File, fileName?: string) {
+export async function toPreviewBlob(file: Blob | File, fileName?: string) {
   const shouldConvert = isHeicLike(file, fileName) || await hasHeicSignature(file);
   if (!shouldConvert) return file;
 
@@ -101,6 +101,13 @@ export async function createImagePreviewDataUrl(file: Blob | File, fileName?: st
   return blobToDataUrl(previewBlob);
 }
 
+const publicSamples = new WeakSet<File>();
+
+export function selectionSource(files: File[]) {
+  const samples = files.filter(file => publicSamples.has(file)).length;
+  return !samples ? "user" : samples === files.length ? "sample" : "mixed";
+}
+
 export async function fetchPublicFile(path: string) {
   const response = await fetch(path);
   if (!response.ok) {
@@ -109,7 +116,9 @@ export async function fetchPublicFile(path: string) {
 
   const blob = await response.blob();
   const name = path.split("/").pop() || "sample-image";
-  return new File([blob], name, {
+  const file = new File([blob], name, {
     type: blob.type || guessMimeTypeFromName(name),
   });
+  publicSamples.add(file);
+  return file;
 }

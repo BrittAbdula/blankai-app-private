@@ -25,7 +25,7 @@ export default function PrivacyPolicy() {
     window.scrollTo(0, 0);
   }, []);
 
-  const lastUpdated = "December 23, 2026";
+  const lastUpdated = "December 27, 2026";
   const effectiveDate = "September 25, 2026";
   const contactEmail = "support@blankai.app";
   const siteUrl = "https://blankai.app";
@@ -181,11 +181,13 @@ export default function PrivacyPolicy() {
                 We use Google Analytics 4 to understand how the Service is used.
                 It records pages visited, referring pages, approximate location
                 (country or city level, derived from your IP address), device and
-                browser type, and product events such as &quot;images
-                processed&quot;, &quot;download clicked&quot; or &quot;metadata
-                types found&quot; (for example, whether a GPS block was present).
+                browser type, and product events such as processing a batch,
+                opening label guidance or clicking download. Diagnostics can
+                include format, size and resolution ranges, image counts,
+                processing mode and version, failure stage, selected publishing
+                platform and whether you used a sample or your own files.
                 These events never include your images, file names, or the
-                contents of any metadata. Google Analytics uses cookies to
+                contents of any metadata or raw error messages. Google Analytics uses cookies to
                 distinguish visits; see Section 4. You can opt out with Google&apos;s
                 browser add-on at tools.google.com/dlpage/gaoptout or by blocking
                 cookies for this site.

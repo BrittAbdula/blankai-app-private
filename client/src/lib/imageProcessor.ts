@@ -16,6 +16,7 @@
  * watermarks such as SynthID. Those are part of the image content itself.
  */
 import {
+  detectFormat,
   residualFindings,
   scanMetadata,
   type MetadataFinding,
@@ -46,7 +47,7 @@ export interface ProcessedImageResult {
   sizeAfter: number;
   /** Positive when the output is smaller. */
   sizeChangePct: number;
-  inputFormat: string;
+  inputFormat: ScannedFormat;
   outputFormat: EncodedFormat;
   /** True when the compressed picture was copied unchanged. */
   lossless: boolean;
@@ -76,10 +77,17 @@ export interface ProcessedImageResult {
   convertedFrom?: string;
 }
 
+interface ProcessingDiagnostic {
+  stage: "read" | "scan" | "strip" | "decode" | "encode" | "verify" | "export";
+  source: ScannedFormat;
+  mode: "unknown" | "lossless" | "reencode";
+  pixels?: number;
+}
+
 /** One entry per input file, in the same order. */
 export type BatchOutcome =
   | { file: File; result: ProcessedImageResult }
-  | { file: File; error: string };
+  | { file: File; error: string; diagnostic: ProcessingDiagnostic };
 
 /** An error whose message is written for the person using the tool. */
 class ImageProblem extends Error {}
@@ -120,9 +128,12 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
 }
 
 function hasTransparency(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
-  const { data } = ctx.getImageData(0, 0, width, height);
-  for (let i = 3; i < data.length; i += 4) {
-    if (data[i] < 255) return true;
+  // Avoid allocating another full-resolution RGBA buffer on mobile.
+  for (let y = 0; y < height; y += 128) {
+    const { data } = ctx.getImageData(0, y, width, Math.min(128, height - y));
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] < 255) return true;
+    }
   }
   return false;
 }
@@ -198,8 +209,7 @@ async function decodeHeic(file: File, bytes: Uint8Array): Promise<HTMLImageEleme
     const png = Array.isArray(converted) ? converted[0] : converted;
     const profile = typeof CompressionStream === "undefined" ? null : heicColourProfile(bytes);
     return await loadImage(profile ? await tagPngWithProfile(png, profile) : png);
-  } catch (error) {
-    console.error(error);
+  } catch {
     throw new ImageProblem("This HEIC photo could not be decoded here. Export it as JPG from your photo app and try again.");
   }
 }
@@ -217,10 +227,13 @@ async function reencode(
   bytes: Uint8Array,
   source: ScannedFormat,
   options: ProcessOptions,
+  diagnostic: ProcessingDiagnostic,
 ): Promise<Encoded> {
   const img = source === "heif" ? await decodeHeic(file, bytes) : await loadImage(file);
   const width = img.naturalWidth;
   const height = img.naturalHeight;
+  diagnostic.stage = "encode";
+  diagnostic.pixels = width * height;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -271,9 +284,12 @@ function cleanedFileName(originalName: string, format: EncodedFormat): string {
 export async function processImage(
   file: File,
   options: ProcessOptions = DEFAULT_PROCESS_OPTIONS,
+  diagnostic: ProcessingDiagnostic = { stage: "read", source: "unknown", mode: "unknown" },
 ): Promise<ProcessedImageResult> {
   const originalBuffer = await file.arrayBuffer();
   const originalBytes = new Uint8Array(originalBuffer);
+  diagnostic.stage = "scan";
+  diagnostic.source = detectFormat(originalBytes);
   const [hashBefore, scanBefore] = await Promise.all([
     sha256Hex(originalBuffer),
     scanMetadata(file, originalBytes),
@@ -283,9 +299,12 @@ export async function processImage(
   if (source === "unknown") throw new ImageProblem("This is not a JPG, PNG, WebP, HEIC or AVIF image.");
 
   const sameFormat = pickTarget(source, options.format) === source;
+  diagnostic.stage = "strip";
   const stripped = stripMetadata(originalBytes, source);
   const lossless = sameFormat && !asksForSmallerFile(options) && stripped.bytes !== null;
 
+  diagnostic.mode = lossless ? "lossless" : "reencode";
+  diagnostic.stage = "decode";
   let encoded: Encoded;
   if (lossless) {
     const format = source as EncodedFormat;
@@ -293,7 +312,7 @@ export async function processImage(
     const { naturalWidth: width, naturalHeight: height } = await loadImage(blob);
     encoded = { blob, format, width, height };
   } else {
-    encoded = await reencode(file, originalBytes, source, options);
+    encoded = await reencode(file, originalBytes, source, options, diagnostic);
   }
   const { blob, format, width, height } = encoded;
 
@@ -308,12 +327,15 @@ export async function processImage(
     notes.push("Only the first frame of the animation is in this copy.");
   }
 
+  diagnostic.stage = "verify";
+  diagnostic.pixels = width * height;
   const cleanBuffer = await blob.arrayBuffer();
-  const [hashAfter, scanAfter, downloadUrl] = await Promise.all([
+  const [hashAfter, scanAfter] = await Promise.all([
     sha256Hex(cleanBuffer),
     scanMetadata(blob, new Uint8Array(cleanBuffer)),
-    blobToDataUrl(blob),
   ]);
+  diagnostic.stage = "export";
+  const downloadUrl = await blobToDataUrl(blob);
   const residual = residualFindings(scanAfter);
   const kept = lossless ? scanAfter.findings.filter((finding) => !residual.includes(finding)) : [];
 
@@ -359,11 +381,11 @@ export async function processImages(
   const started = performance.now();
   for (const file of files) {
     onProgress?.(outcomes.length, files.length);
+    const diagnostic: ProcessingDiagnostic = { stage: "read", source: "unknown", mode: "unknown" };
     try {
-      outcomes.push({ file, result: await processImage(file, options) });
+      outcomes.push({ file, result: await processImage(file, options, diagnostic) });
     } catch (error) {
-      console.error(error);
-      outcomes.push({ file, error: describeImageError(error) });
+      outcomes.push({ file, error: describeImageError(error), diagnostic });
     }
   }
   onProgress?.(files.length, files.length);

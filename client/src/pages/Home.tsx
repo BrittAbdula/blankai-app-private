@@ -382,6 +382,9 @@ export default function Home() {
               </p>
 
               <HeroPicker />
+              <Link href="/ai-info-remover" className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-cyan hover:underline">
+                <ScanSearch aria-hidden className="size-4" /> Check AI labels before posting
+              </Link>
 
               <p className="text-muted-foreground text-base md:text-lg leading-relaxed mt-6 mb-6 max-w-2xl">
                 See the{" "}
@@ -673,7 +676,7 @@ export default function Home() {
                   { label: "XMP · Creator tool: Adobe Photoshop", tone: "text-amber-200 border-amber-500/25 bg-amber-500/10" },
                   { label: "IPTC source type: compositeWithTrainedAlgorithmicMedia", tone: "text-amber-200 border-amber-500/25 bg-amber-500/10" },
                 ].map((row) => (
-                  <div key={row.label} className={`rounded-lg border px-3 py-2 ${row.tone}`}>
+                  <div key={row.label} className={`rounded-lg border px-3 py-2 [overflow-wrap:anywhere] ${row.tone}`}>
                     {row.label}
                   </div>
                 ))}

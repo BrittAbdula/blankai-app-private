@@ -443,10 +443,15 @@ export default function MetadataViewerPanel({
     const activeButton = mobileCategoryNavRef.current?.querySelector<HTMLButtonElement>(
       `[data-group-nav="${activeGroup}"]`,
     );
-    activeButton?.scrollIntoView({
+    // Center only the horizontal strip. Scrolling its ancestors on mount
+    // hides the photo summary and clean button on small screens.
+    const nav = mobileCategoryNavRef.current;
+    if (!nav || !activeButton) return;
+    const button = activeButton.getBoundingClientRect();
+    const strip = nav.getBoundingClientRect();
+    nav.scrollBy({
+      left: button.left + button.width / 2 - strip.left - strip.width / 2,
       behavior: "smooth",
-      inline: "center",
-      block: "nearest",
     });
   }, [activeGroup]);
 

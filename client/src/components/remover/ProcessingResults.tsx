@@ -38,13 +38,13 @@ export const VERIFY_LINKS = [
     note: "Reads C2PA manifests",
   },
   {
-    label: "Gemini SynthID check",
-    href: "https://gemini.google.com/",
-    note: "Ask “Is this AI-generated?”",
+    label: "SynthID Detector",
+    href: "https://synthid.com/",
+    note: "Pixel watermark check via external upload",
   },
   {
-    label: "OpenAI provenance tools",
-    href: "https://openai.com/index/advancing-content-provenance/",
+    label: "OpenAI Verify",
+    href: "https://openai.com/research/verify/",
     note: "C2PA + SynthID for ChatGPT images",
   },
 ];
@@ -72,13 +72,7 @@ function FindingTags({ findings }: { findings: MetadataFinding[] }) {
   );
 }
 
-export default function ProcessingResults({
-  results,
-  failed,
-  filePreviews,
-  onReset,
-  page,
-}: {
+export interface ResultsProps {
   results: ProcessedImageResult[];
   /** Files from the same batch that could not be cleaned. */
   failed: SkippedFile[];
@@ -86,9 +80,18 @@ export default function ProcessingResults({
   filePreviews: string[];
   onReset: () => void;
   page: string;
-}) {
+}
+
+export default function ProcessingResults({
+  results,
+  failed,
+  filePreviews,
+  onReset,
+  page,
+}: ResultsProps) {
   const [, navigate] = useLocation();
   const [expanded, setExpanded] = useState<number | null>(null);
+  const [zipError, setZipError] = useState(false);
   const [zipping, setZipping] = useState(false);
   const [headerPulsed, setHeaderPulsed] = useState(false);
 
@@ -102,9 +105,6 @@ export default function ProcessingResults({
   const gpsCount = results.filter((r) => r.found.some((f) => f.id === "gps")).length;
   const formats = Array.from(new Set(results.map((r) => FORMAT_LABEL[r.outputFormat] ?? r.outputFormat)));
   const watermarkNotes = Array.from(new Set(results.flatMap((r) => r.hints.watermarkLikely)));
-  const aiProvenance = results.some(
-    (r) => r.hints.c2pa || r.hints.aiSourceType || r.hints.aiTools.length || r.hints.cnAigcLabel,
-  );
 
   const handleVerifyClean = () => {
     const r = results[0];
@@ -114,6 +114,7 @@ export default function ProcessingResults({
   };
 
   const handleDownloadZip = async () => {
+    setZipError(false);
     setZipping(true);
     trackEvent("remover_download", { page, mode: "zip", image_count: results.length });
     try {
@@ -134,6 +135,9 @@ export default function ProcessingResults({
       a.download = `blankai-cleaned-${results.length}-images.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch {
+      setZipError(true);
+      trackEvent("remover_zip_failed", { page, image_count: results.length, failure_stage: "export" });
     } finally {
       setZipping(false);
     }
@@ -182,6 +186,28 @@ export default function ProcessingResults({
           <Upload className="w-3 h-3" />
           New batch
         </button>
+      </div>
+
+      <div className="px-5 pt-4 [&>button]:w-full [&>button]:justify-center">
+        {results.length > 1 ? (
+          <button
+            onClick={handleDownloadZip}
+            disabled={zipping}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-lg gradient-cyan text-navy font-semibold text-sm hover:opacity-90 disabled:opacity-60"
+          >
+            <Archive className="w-4 h-4" />
+            {zipping ? "Zipping…" : `Download ZIP (${results.length} files)`}
+          </button>
+        ) : (
+          <button
+            onClick={() => handleDownloadOne(results[0])}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-lg gradient-cyan text-navy font-semibold text-sm hover:opacity-90"
+          >
+            <Download className="w-4 h-4" />
+            Download
+          </button>
+        )}
+        {zipError && <p role="alert" className="mt-2 text-sm text-amber-200">Could not create the ZIP. Download the images individually below.</p>}
       </div>
 
       {failed.length > 0 && (
@@ -408,16 +434,16 @@ export default function ProcessingResults({
         <p>
           BlankAI removes file metadata. It does not remove invisible watermarks that are part of the pixels,
           such as Google&apos;s SynthID, or visible logos.
-          {aiProvenance && watermarkNotes.length > 0 && (
+          {watermarkNotes.length > 0 && (
             <>
               {" "}
-              The original file&apos;s own provenance data points to a generator that applies{" "}
-              <strong className="text-foreground">{watermarkNotes.join("; ")}</strong>, so the vendor&apos;s checker can
-              still identify it.
+              A tool named in this file may use{" "}
+              <strong className="text-foreground">{watermarkNotes.join(", ")}</strong>. This scan does not check for pixel watermarks.
             </>
           )}{" "}
           If a platform asks you to disclose AI-generated content, removing metadata does not change that obligation.
         </p>
+        <p className="mt-2">External checkers may ask you to upload a file. These links only open the site.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {VERIFY_LINKS.map((link) => (
             <a
@@ -437,24 +463,6 @@ export default function ProcessingResults({
 
       {/* Actions */}
       <div className="px-5 pb-5 flex gap-3 flex-wrap">
-        {results.length > 1 ? (
-          <button
-            onClick={handleDownloadZip}
-            disabled={zipping}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-lg gradient-cyan text-navy font-semibold text-sm hover:opacity-90 disabled:opacity-60"
-          >
-            <Archive className="w-4 h-4" />
-            {zipping ? "Zipping…" : `Download ZIP (${results.length} files)`}
-          </button>
-        ) : (
-          <button
-            onClick={() => handleDownloadOne(results[0])}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-lg gradient-cyan text-navy font-semibold text-sm hover:opacity-90"
-          >
-            <Download className="w-4 h-4" />
-            Download
-          </button>
-        )}
         <button
           onClick={handleVerifyClean}
           className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-cyan/30 text-cyan hover:bg-cyan/5 transition-colors text-sm font-medium"

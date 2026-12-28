@@ -19,7 +19,7 @@ export interface LayerRow {
   layer: string;
   status: LayerStatus;
   detail: string;
-  action: "removed" | "not-removed" | "n/a";
+  action: "removed" | "not-removed" | "unknown" | "n/a";
 }
 
 export interface PlatformFacts {
@@ -260,7 +260,7 @@ export const landingPages: LandingPageData[] = [
   // ── Core: C2PA ────────────────────────────────────────────────────────────────
   {
     slug: "remove-ai-content-credentials",
-    dateModifiedISO: "2026-12-23",
+    dateModifiedISO: "2026-12-27",
     kind: "core",
     name: "Remove Content Credentials",
     title: "Remove AI Content Credentials (C2PA) from Images | BlankAI",
@@ -272,7 +272,7 @@ export const landingPages: LandingPageData[] = [
       "Content Credentials are signed C2PA manifests that record which app made or edited a file. ChatGPT, Gemini, Adobe Firefly, Microsoft Copilot and a growing list of cameras add them. BlankAI reads the manifest, shows which organizations it names, and writes a fresh copy without it. It does not touch invisible watermarks, which are a separate layer inside the pixels.",
     toolHeading: "Check and remove Content Credentials",
     toolIntro:
-      "Drop a file to see whether it carries a C2PA manifest and which names it mentions. Cleaning writes a new copy; your original stays as it is.",
+      "Drop a file to see whether it carries a C2PA manifest and which names it mentions. Cleaning writes a separate copy and leaves your original intact.",
     layersTitle: "What a C2PA manifest can contain",
     layersIntro:
       "A manifest is a set of signed statements, called assertions, stored in a JUMBF box inside the file: an APP11 segment in JPEG, a caBX chunk in PNG, a C2PA chunk in WebP, or a uuid box in HEIF and AVIF.",
@@ -284,6 +284,14 @@ export const landingPages: LandingPageData[] = [
       { key: "invisible", layer: "Soft binding to a watermark", status: "varies", detail: "Durable Content Credentials pair the manifest with an invisible watermark so the manifest can be looked up again from a cloud copy.", action: "not-removed" },
     ],
     sections: [
+      {
+        heading: "Camera credential or AI declaration?",
+        body: [
+          "A signed camera photo may carry a capture action labeled digitalCapture. A generated image may declare trainedAlgorithmicMedia. Both can have the same CR icon. A company name inside either file does not establish who signed it.",
+          "BlankAI checks supported source fields in the current embedded manifest and XMP. An unreadable credential can still appear as present. Keep the original for signature verification.",
+        ],
+        link: { href: "/ai-info-remover", label: "Inspect the source type in a sample credential" },
+      },
       {"heading": "Check the saved output", "body": ["Use a separate original and output file when checking whether embedded credentials were removed. The walkthrough explains complete versus incomplete scans and external provenance matches."], "link": {"label": "Verify C2PA removal step by step", "href": "/blog/how-to-remove-c2pa-metadata"}},
       {
         heading: "What Content Credentials are",
@@ -437,6 +445,7 @@ export const landingPages: LandingPageData[] = [
   // ── Generator: ChatGPT ────────────────────────────────────────────────────────
   {
     slug: "remove-metadata-from-chatgpt-images",
+    dateModifiedISO: "2026-12-27",
     kind: "generator",
     hub: "generators",
     name: "ChatGPT Images",
@@ -457,6 +466,14 @@ export const landingPages: LandingPageData[] = [
       { key: "visible", layer: "Visible watermark", status: "no", detail: "ChatGPT images have no visible mark.", action: "n/a" },
     ],
     sections: [
+      {
+        heading: "Try the crane PNG before and after cleaning",
+        body: [
+          "Open the checker and choose Try sample photo. The original PNG has a C2PA manifest that mentions OpenAI. Its creation action declares trainedAlgorithmicMedia. The signature has not been verified.",
+          "Choose Create clean copy. The re-scan shows no embedded manifest or AI source code in this copy. Both checks leave pixel watermarks untested. Keep the original if you need to document its history.",
+        ],
+        link: { href: "/ai-info-remover", label: "Try the OpenAI sample in the AI label checker" },
+      },
       {
         heading: "What OpenAI embeds, and why",
         body: [
@@ -1136,44 +1153,54 @@ export const landingPages: LandingPageData[] = [
   // ── Generator: Apple ──────────────────────────────────────────────────────────
   {
     slug: "remove-metadata-from-apple-image-playground-images",
-    dateModifiedISO: "2026-11-12",
+    dateModifiedISO: "2026-12-27",
     kind: "generator",
     hub: "generators",
     name: "Apple Intelligence",
     title: "Remove Metadata from Apple Image Playground Photos | BlankAI",
     description:
-      "Inspect metadata in Image Playground and Photos AI edits. Learn how SynthID in Apple's 27.2 software differs from the file data BlankAI removes.",
+      "Inspect Image Playground and Clean Up photos. Learn how IPTC edit labels, SynthID from version 27.2 and Apple’s signed metadata from 27.3 differ.",
     h1: "Remove Metadata from Apple Image Playground and Clean Up Photos",
     eyebrow: "Apple Intelligence · iOS 27",
     intro:
-      "Apple labels AI output in metadata. An independent forensic analysis found that Image Playground names itself in EXIF, and that photos edited with Clean Up get the IPTC credit “Apple Photos Clean Up” and the digital source type compositeWithTrainedAlgorithmicMedia, while camera model and GPS are dropped. Apple says selected tools add SynthID from iOS, iPadOS, macOS and visionOS 27.2. Older images are not automatically watermarked when you update; the editing tool and software version matter.",
+      "Apple Intelligence can record AI edits in IPTC metadata. Apple also documents an invisible SynthID watermark from software version 27.2 and digitally signed metadata from 27.3. The signals you find depend on the tool, version and exported file.",
     toolHeading: "Check an Apple Intelligence image",
     toolIntro: "Pick the file from the Files app to see Apple's labels. The Photos picker may convert it first.",
     layersTitle: "What Apple adds",
     layers: [
       { key: "c2pa", layer: "C2PA Content Credentials", status: "unknown", detail: "Apple has not documented C2PA for Image Playground or Clean Up.", action: "removed" },
       { key: "metadata", layer: "EXIF / XMP / IPTC label", status: "yes", detail: "Image Playground names itself in EXIF. Clean Up adds the credit “Apple Photos Clean Up” and compositeWithTrainedAlgorithmicMedia (independent analysis).", action: "removed" },
+      { layer: "Apple signed metadata", status: "varies", detail: "Apple Intelligence creations and edits from version 27.3. Check the original in Apple’s metadata viewer.", action: "unknown" },
       { key: "invisible", layer: "Invisible watermark", status: "varies", detail: "SynthID applies to images created or edited with the Apple Intelligence tools listed in Apple's support guide, starting with software version 27.2. An update alone does not watermark earlier files.", action: "not-removed" },
       { key: "visible", layer: "Visible watermark", status: "no", detail: "No visible mark. Photos shows “Modified with Clean Up” in the info panel.", action: "n/a" },
     ],
     sections: [
       {
-        heading: "Clean Up removes your location but adds an AI label",
+        heading: "What changes after a Clean Up edit?",
         body: [
-          "The forensic analysis found an unusual trade: a photo edited with Clean Up loses its camera model and GPS but gains an AI label. If you share the edited photo, the location is already gone, and the label says an AI edit was made.",
+          "For example, a camera original may declare digitalCapture. An exported photo with a passerby removed may carry the credit Apple Photos Clean Up and the source code compositeWithTrainedAlgorithmicMedia. That code describes an AI edit to the photo.",
+          "Select both files in the checker and read each row. Exports vary by software version and sharing method. Check GPS in each file before sharing, even if the editor usually drops it.",
+        ],
+        link: { href: "/ai-info-remover", label: "Check the source fields in your Apple photos" },
+      },
+      {
+        heading: "Apple’s signed metadata from version 27.3",
+        body: [
+          "Apple documents a separate digital signature for supported creations and edits from version 27.3. The signed metadata includes timing and AI use alongside IPTC information. BlankAI does not verify Apple’s signatures.",
+          "Apple’s metadata viewer checks JPEG and HEIF files up to 20 MB locally in your browser. The separate SynthID detector asks you to upload a file. BlankAI sends neither service your photo.",
         ],
       },
       {
         heading: "SynthID on Apple devices",
         body: [
-          "Apple's support guide, published on 5 November 2026, lists SynthID support from iOS 27.2, iPadOS 27.2, macOS 27.2 and visionOS 27.2. It covers Clean Up, Extend and Spatial Reframing in Photos, plus Image Playground and Image Wand. Images made before updating do not gain that watermark unless you edit them with a listed tool. SynthID is a pixel-level signal, separate from the file metadata BlankAI removes.",
+          "Apple's December 2026 support guide lists SynthID support from iOS 27.2, iPadOS 27.2, macOS 27.2 and visionOS 27.2. It covers Clean Up, Extend and Spatial Reframing in Photos, plus Image Playground and Image Wand. Images made before updating do not gain that watermark unless you edit them with a listed tool. SynthID is a pixel-level signal, separate from the file metadata BlankAI removes.",
         ],
       },
     ],
     faqs: [
       {
         q: "Does Clean Up leave a mark on my photo?",
-        a: "It leaves metadata: an IPTC credit and an AI digital source type, according to independent analysis. There is no visible mark.",
+        a: "An independent analysis found an edit credit and source type. Apple also documents SynthID from version 27.2 and digitally signed metadata from 27.3.",
       },
       {
         q: "Does Image Playground add a watermark?",
@@ -1181,11 +1208,12 @@ export const landingPages: LandingPageData[] = [
       },
       {
         q: "Why is my photo's location missing after using Clean Up?",
-        a: "The analysis found Clean Up drops camera model and GPS when it saves the edit.",
+        a: "One analysis found that the export omitted these fields. Check your specific file to confirm what survived.",
       },
     ],
     sources: [
-      { label: "Apple Support: SynthID in Apple Intelligence (November 2026)", href: "https://support.apple.com/en-us/149520" },
+      { label: "Apple’s local signed metadata viewer", href: "https://machinelearning.apple.com/apple-intelligence-signed-image-metadata" },
+      { label: "Apple Support · Watermarks and metadata in Apple Intelligence (December 2026)", href: "https://support.apple.com/en-us/149520" },
       { label: "Apple Newsroom: Apple Intelligence at WWDC (June 2026)", href: "https://www.apple.com/newsroom/2026/06/apple-intelligence-brings-powerful-ai-capabilities-into-everyday-experiences/" },
       { label: "malwr4n6: Apple Intelligence photo forensics", href: "https://www.malwr4n6.com/post/apple-intelligence-photo-forensics" },
     ],
@@ -1195,7 +1223,7 @@ export const landingPages: LandingPageData[] = [
   // ── Platform: Instagram / Facebook ────────────────────────────────────────────
   {
     slug: "instagram-ai-info-label",
-    dateModifiedISO: "2026-12-23",
+    dateModifiedISO: "2026-12-27",
     kind: "platform",
     hub: "platforms",
     name: "Instagram “AI info”",
@@ -1207,7 +1235,7 @@ export const landingPages: LandingPageData[] = [
     intro:
       "Meta labels a post when it detects industry-standard AI signals in the upload or when you disclose AI use yourself. The signals are file metadata: the IPTC digital source type and C2PA Content Credentials that tools like Photoshop's Generative Fill add automatically. Meta's policy page now calls the label “AI content”; you may still see “AI info”. Images that were only edited with AI show it in the post menu rather than on the photo.",
     toolHeading: "Check a photo before you post it",
-    toolIntro: "See which AI signals and personal data a file carries before Instagram does.",
+    toolIntro: "Select up to 20 photos. Open the label explanation for Instagram guidance on each image.",
     layersTitle: "What Meta looks at",
     layers: [
       { key: "metadata", layer: "IPTC digital source type", status: "yes", detail: "Values such as trainedAlgorithmicMedia or compositeWithTrainedAlgorithmicMedia. An independent March 2026 test found Instagram reacted to this field.", action: "removed" },
@@ -1223,6 +1251,18 @@ export const landingPages: LandingPageData[] = [
       keepsMetadata: "no",
     },
     sections: [
+      {
+        heading: "Which Instagram notice did you see?",
+        body: [
+          "An AI label by itself does not establish that Instagram has limited recommendations. Start with the notice attached to your post.",
+        ],
+        bullets: [
+          "Automatic label — Check the exact upload for a creation or editing declaration. Keep the original, export history and screenshots if the label seems wrong.",
+          "Recommendation restriction — Open the notice. Add the required disclosure if it applies or request a review there if you think there was an error.",
+          "Your own disclosure — Check the AI label option you selected when posting. Changing a local file cannot change an existing post.",
+        ],
+        link: { href: "/ai-info-remover", label: "Review your Instagram photo and the steps for an existing label" },
+      },
       {
         heading: "What changed on December 2, 2026",
         body: [
@@ -1300,42 +1340,51 @@ export const landingPages: LandingPageData[] = [
   // ── Platform: TikTok ──────────────────────────────────────────────────────────
   {
     slug: "tiktok-ai-generated-label",
+    dateModifiedISO: "2026-12-27",
     kind: "platform",
     hub: "platforms",
     name: "TikTok “AI-generated”",
     title: "TikTok “AI-generated” Label: How Detection Works | BlankAI",
     description:
-      "TikTok auto-labels uploads that carry C2PA Content Credentials and is adding invisible watermarks to AI content. See what it reads and what creators must disclose.",
+      "Check a photo carousel for AI declarations. Learn how TikTok reads Content Credentials, uses VeraDura watermarks and handles creator disclosures.",
     h1: "TikTok “AI-generated” Label: What TikTok Reads and What You Must Disclose",
     eyebrow: "TikTok",
     intro:
-      "TikTok reads C2PA Content Credentials on upload and labels AI-generated content automatically, a system it started in May 2024. It attaches its own C2PA data to content made with TikTok's AI tools, says that data stays on downloads, and has been testing an invisible watermark since November 2025. By July 2026 TikTok had labeled more than 3 billion videos. Creators must also label realistic AI content themselves.",
+      "TikTok can use AI declarations in C2PA Content Credentials to label uploads. It also uses VeraDura, an invisible watermark for its own AI tools. Creators should disclose realistic AI content even when a file contains no readable declaration.",
     toolHeading: "Check images for a photo post",
-    toolIntro: "BlankAI works on still images. Use it to see what your photo carousel files carry.",
+    toolIntro: "Choose up to 20 still images and open the TikTok guidance for each slide.",
     layersTitle: "What TikTok looks at",
     layers: [
-      { key: "c2pa", layer: "C2PA Content Credentials", status: "yes", detail: "Read on upload to apply the AI-generated label automatically.", action: "removed" },
-      { key: "invisible", layer: "TikTok's invisible watermark", status: "varies", detail: "In testing since November 2025 for content made with TikTok tools and for uploads that carry C2PA.", action: "not-removed" },
+      { key: "c2pa", layer: "C2PA Content Credentials", status: "yes", detail: "TikTok can read supported AI declarations in embedded credentials.", action: "removed" },
+      { key: "invisible", layer: "TikTok's invisible watermark", status: "varies", detail: "VeraDura can identify content made or edited with TikTok’s own AI features. BlankAI does not test for it.", action: "not-removed" },
       { layer: "Creator label", status: "yes", detail: "TikTok requires creators to label AI-generated content that shows realistic scenes or people.", action: "n/a" },
     ],
     platform: {
       labelName: "AI-generated",
       readsC2pa: "yes",
       readsIptc: "unknown",
-      ownDetection: "Own watermark (testing); creator labels",
+      ownDetection: "VeraDura watermark and creator disclosures",
       keepsMetadata: "yes",
     },
     sections: [
       {
+        heading: "Check each slide in a TikTok carousel",
+        body: [
+          "Choose the photos in posting order. Check each row for a generation statement, an edit, an unverified credential or a partial scan. For example, slide three might declare a generative edit while the others have no readable declaration. This cannot tell you which slide led to a platform label.",
+          "TikTok’s own identification tool accepts uploads to check for Content Credentials and its VeraDura invisible watermark from TikTok AI features. BlankAI only inspects the local file metadata. Using TikTok’s checker is a separate upload you choose to make.",
+        ],
+        link: { href: "/ai-info-remover#tiktok", label: "Open the AI label checker with TikTok selected" },
+      },
+      {
         heading: "How the automatic label works",
         body: [
-          "When an upload carries Content Credentials from an AI tool, TikTok applies its AI-generated label. TikTok joined the C2PA steering committee and reported in July 2026 that more than 3 billion videos had been labeled through credentials, its own watermark and creator labels.",
+          "TikTok can apply an automatic label when supported credentials declare AI use. TikTok joined the C2PA steering committee and reported in July 2026 that more than 3 billion videos had been labeled through credentials, its own watermark and creator labels.",
         ],
       },
       {
         heading: "Your responsibility as a creator",
         body: [
-          "TikTok's rules require you to label realistic AI-generated content, and it can label or remove content that should have been disclosed. Removing credentials from a file removes one automatic trigger; it does not change the rule.",
+          "TikTok's rules require you to label realistic AI-generated content, and it can label or remove content that should have been disclosed. The same rule applies to a cleaned copy.",
         ],
       },
       {
@@ -1352,7 +1401,7 @@ export const landingPages: LandingPageData[] = [
       },
       {
         q: "Will removing C2PA stop TikTok's AI label?",
-        a: "It removes the automatic C2PA trigger. TikTok still requires you to label realistic AI content and can apply the label itself.",
+        a: "There is no guarantee. TikTok still requires you to label realistic AI content and can apply the label itself.",
       },
       {
         q: "Do TikTok downloads contain C2PA?",
@@ -1364,6 +1413,8 @@ export const landingPages: LandingPageData[] = [
       },
     ],
     sources: [
+      { label: "TikTok’s AI content identification tool (external upload)", href: "https://www.tiktok.com/safety/en/transparency/ai-content-identification" },
+      { label: "TikTok on VeraDura and Content Credentials", href: "https://newsroom.tiktok.com/more-tools-to-provide-clarity-and-control-around-ai-generated-content-CA?lang=en-CA" },
       { label: "TikTok: Partnering with our industry to advance AI transparency", href: "https://newsroom.tiktok.com/en-us/partnering-with-our-industry-to-advance-ai-transparency-and-literacy" },
       { label: "TikTok: More ways to spot, shape and understand AI content", href: "https://newsroom.tiktok.com/more-ways-to-spot-shape-and-understand-ai-content?lang=en" },
       { label: "TikTok: Helping people spot and understand AI-generated content (July 2026)", href: "https://newsroom.tiktok.com/helping-people-spot-and-understand-ai-generated-content-on-tiktok?lang=en-GB" },

@@ -97,15 +97,41 @@ try {
     // A damaged file is reported on its own and the others still finish.
     const damaged = new File([(await files[0].arrayBuffer()).slice(0, 40)], 'damaged.jpg');
     const batch = await processImages([files[0], damaged, new File(['hello'], 'note.txt'), files[1]]);
+    const broken = new File([], 'private-name.png');
+    broken.arrayBuffer = () => Promise.reject(new Error('private read error'));
+    const diagnostic = async (file, format = 'auto') =>
+      (await processImages([file], { format, quality: 0.92 }))[0].diagnostic?.stage;
+    const stages = [await diagnostic(broken), batch[1].diagnostic.stage, batch[2].diagnostic.stage];
+    const canvasExport = HTMLCanvasElement.prototype.toBlob;
+    const buffer = Blob.prototype.arrayBuffer;
+    const reader = FileReader.prototype.readAsDataURL;
+    try {
+      HTMLCanvasElement.prototype.toBlob = cb => cb(null);
+      stages.push(await diagnostic(files[2], 'png'));
+      HTMLCanvasElement.prototype.toBlob = canvasExport;
+      Blob.prototype.arrayBuffer = function() {
+        return this instanceof File ? buffer.call(this) : Promise.reject(new Error('verification failed'));
+      };
+      stages.push(await diagnostic(files[2]));
+      Blob.prototype.arrayBuffer = buffer;
+      FileReader.prototype.readAsDataURL = () => { throw new Error('export failed'); };
+      stages.push(await diagnostic(files[2]));
+    } finally {
+      HTMLCanvasElement.prototype.toBlob = canvasExport;
+      Blob.prototype.arrayBuffer = buffer;
+      FileReader.prototype.readAsDataURL = reader;
+    }
     const cut = await processImage(new File([(await files[0].arrayBuffer()).slice(0, files[0].size / 2)], 'cut.jpg'));
     return {
-      same, red, tones, convertedLossless: converted.lossless,
+      same, red, tones, stages, convertedLossless: converted.lossless,
       smaller: { lossless: smaller.lossless, quality: smaller.quality },
       heic: { name: heic.cleanedName, from: heic.convertedFrom, lossless: heic.lossless, verified: heic.outputVerified, size: `${heic.width}x${heic.height}` },
       batch: batch.map(item => 'result' in item ? 'cleaned' : item.error),
       cutNotes: cut.notes.length,
     };
   }, `/@fs${new URL("../client/src/lib/imageProcessor.ts", import.meta.url).pathname}`, fixtures);
+  assert.deepEqual(web.stages, ['read', 'decode', 'scan', 'encode', 'verify', 'export']);
+  console.log('PASS: read, decode, scan, encode, verify and export failures classified separately');
   assert.deepEqual(web.same, ['sample-clean.jpg', 'ai-label-crane-clean.png', 'ai-label-crane-preview-clean.webp']
     .map(name => ({ name, lossless: true, verified: true, identical: true })));
   assert.ok(web.red[0] >= 250 && web.red[1] <= 5 && web.red[2] <= 5, `wide-gamut red became ${web.red}`);

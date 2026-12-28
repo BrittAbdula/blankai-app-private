@@ -13,6 +13,8 @@
  * the generator uses.
  */
 
+import { readActionSources, readXmp, sourceCode } from "./sourceDeclarations";
+
 export type FindingCategory = "privacy" | "provenance" | "ai" | "technical";
 
 export interface MetadataFinding {
@@ -29,6 +31,7 @@ export interface ProvenanceHints {
   c2paMentions: string[];
   /** IPTC digital source type code, e.g. "trainedAlgorithmicMedia". */
   aiSourceType?: string;
+  digitalCapture?: boolean;
   /** AI tool names spotted in Software, CreatorTool, XMP or PNG text. */
   aiTools: string[];
   /** China GB 45438-2025 implicit AIGC label present in metadata. */
@@ -188,8 +191,6 @@ interface ExifSummary {
   hasGps: boolean;
   hasMakerNote: boolean;
   hasSerial: boolean;
-  userComment?: string;
-  description?: string;
 }
 
 function parseTiff(bytes: Uint8Array, start: number, length: number): ExifSummary | null {
@@ -222,14 +223,6 @@ function parseTiff(bytes: Uint8Array, start: number, length: number): ExifSummar
       return latin1.decode(bytes.subarray(pos, pos + Math.min(count, 512))).replace(/\0+$/, "");
     };
 
-    const readUndefinedText = (count: number, entryPos: number): string => {
-      if (count <= 8) return "";
-      const pos = start + view.getUint32(entryPos + 8, le);
-      if (pos + count > end) throw new Error("Truncated TIFF value");
-      // UserComment starts with an 8-byte character code prefix.
-      return utf8.decode(bytes.subarray(pos + 8, pos + Math.min(count, 2048))).replace(/\0+/g, "").trim();
-    };
-
     let exifIfd = 0;
     let gpsIfd = 0;
     readIfd(view.getUint32(start + 4, le), (tag, type, count, entryPos) => {
@@ -237,7 +230,6 @@ function parseTiff(bytes: Uint8Array, start: number, length: number): ExifSummar
       else if (tag === 0x0110 && type === 2) summary.model = readAscii(count, entryPos);
       else if (tag === 0x0131 && type === 2) summary.software = readAscii(count, entryPos);
       else if (tag === 0x0132 && type === 2) summary.dateTime = readAscii(count, entryPos);
-      else if (tag === 0x010e && type === 2) summary.description = readAscii(count, entryPos);
       else if (tag === 0x8769) exifIfd = view.getUint32(entryPos + 8, le);
       else if (tag === 0x8825) gpsIfd = view.getUint32(entryPos + 8, le);
     });
@@ -247,7 +239,6 @@ function parseTiff(bytes: Uint8Array, start: number, length: number): ExifSummar
         if (tag === 0x9003 && type === 2) summary.dateTime = readAscii(count, entryPos) || summary.dateTime;
         else if (tag === 0x927c) summary.hasMakerNote = true;
         else if (tag === 0xa431) summary.hasSerial = true;
-        else if (tag === 0x9286 && type === 7) summary.userComment = readUndefinedText(count, entryPos);
       });
     }
 
@@ -300,7 +291,7 @@ class Collector {
   c2pa = false;
   c2paText = "";
   toolText: string[] = [];
-  xmpText: string[] = [];
+  sources = new Set<string>();
   cnAigc = false;
 
   add(finding: MetadataFinding) {
@@ -351,27 +342,33 @@ class Collector {
     }
     if (summary.software) this.toolText.push(summary.software);
     if (summary.make) this.toolText.push(summary.make);
-    if (summary.userComment) this.toolText.push(summary.userComment);
-    if (summary.description) this.toolText.push(summary.description);
   }
 
   addXmp(text: string) {
-    this.xmpText.push(text);
-    const creatorTool =
-      /CreatorTool(?:="([^"]*)"|>([^<]*)<)/.exec(text)?.slice(1).find(Boolean) ?? "";
-    this.add({
-      id: "xmp",
-      label: "XMP packet (editing history, creator tool, rights)",
-      detail: creatorTool ? truncate(`Creator tool: ${creatorTool}`) : undefined,
-      category: "provenance",
-    });
-    if (creatorTool) this.toolText.push(creatorTool);
-    if (/AIGC/.test(text) && /(ContentProducer|TC260|tc260)/.test(text)) this.cnAigc = true;
+    this.add({ id: "xmp", label: "XMP packet (editing history, creator tool, rights)", category: "provenance" });
+    try {
+      const { tools, sources, aigc } = readXmp(text);
+      for (const source of sources) this.sources.add(sourceCode(source));
+      for (const tool of tools) this.toolText.push(tool);
+      if (tools.length) this.findings.get("xmp")!.detail = truncate(`Creator tool: ${tools[0]}`);
+      if (aigc) this.cnAigc = true;
+    } catch {
+      this.status = "partial";
+    }
   }
 
   addC2pa(payload: Uint8Array) {
     this.c2pa = true;
-    this.c2paText += latin1.decode(payload.subarray(0, Math.min(payload.length, 2_000_000)));
+    this.c2paText += latin1.decode(payload.subarray(0, 2_000_000));
+    try {
+      if (new DataView(payload.buffer, payload.byteOffset).getUint32(0) !== payload.length) {
+        this.status = "partial";
+        return;
+      }
+      for (const source of readActionSources(payload)) this.sources.add(sourceCode(source));
+    } catch {
+      this.status = "partial";
+    }
   }
 
   addPngText(keyword: string, value: string) {
@@ -393,32 +390,32 @@ class Collector {
       });
       this.toolText.push("ComfyUI");
     }
-    if (value) this.toolText.push(value.slice(0, 4000));
-    if (/AIGC/.test(key) || (/AIGC/.test(value) && /ContentProducer/.test(value))) this.cnAigc = true;
+    if (/^(software|creatortool)$/i.test(key)) this.toolText.push(value.slice(0, 4000));
+    if (/^AIGC$/i.test(key) && /ContentProducer/.test(value)) this.cnAigc = true;
   }
 
   finish(format: ScannedFormat): MetadataScan {
     const allText = this.toolText.join("\n");
-    const sourceText = `${this.c2paText}\n${this.xmpText.join("\n")}`;
-    const aiSourceType = AI_SOURCE_TYPES.find((type) => sourceText.includes(type));
+    const aiSourceType = AI_SOURCE_TYPES.find(type => this.sources.has(type));
+    const digitalCapture = this.sources.has("digitalCapture");
     const c2paMentions = this.c2pa ? uniq(matchNames(this.c2paText, PROVENANCE_NAMES)) : [];
     const aiTools = uniq(matchNames(allText, AI_TOOL_NAMES));
 
     if (this.c2pa) {
       const parts: string[] = [];
       if (c2paMentions.length) parts.push(`Mentions ${c2paMentions.slice(0, 3).join(", ")}`);
-      if (aiSourceType) parts.push(`source type: ${aiSourceType}`);
       this.add({
         id: "c2pa",
         label: "C2PA Content Credentials manifest",
         detail: parts.length ? truncate(parts.join(" · "), 90) : undefined,
         category: "provenance",
       });
-    } else if (aiSourceType) {
+    }
+    if (aiSourceType || digitalCapture) {
       this.add({
         id: "ai-source-type",
-        label: "IPTC digital source type (AI label)",
-        detail: aiSourceType,
+        label: "IPTC digital source type",
+        detail: aiSourceType ?? "digitalCapture",
         category: "provenance",
       });
     }
@@ -460,6 +457,7 @@ class Collector {
         c2pa: this.c2pa,
         c2paMentions,
         aiSourceType,
+        digitalCapture,
         aiTools,
         cnAigcLabel: this.cnAigc,
         watermarkLikely,
@@ -546,7 +544,6 @@ function scanJpeg(bytes: Uint8Array, c: Collector) {
     } else if (marker === 0xfe) {
       const text = latin1.decode(bytes.subarray(start, Math.min(end, start + 200)));
       c.add({ id: "comment", label: "JPEG comment", detail: truncate(text), category: "technical" });
-      c.toolText.push(text);
     }
     i = start + size;
   }
@@ -567,12 +564,21 @@ function scanJpeg(bytes: Uint8Array, c: Collector) {
   for (const parts of Array.from(groups.values())) {
     const sequence = (part: Uint8Array) => new DataView(part.buffer, part.byteOffset).getUint32(4);
     parts.sort((a, b) => sequence(a) - sequence(b));
-    if (parts.some((part, i) => sequence(part) !== i + 1)) c.status = "partial";
+    const contiguous = parts.every((part, i) => sequence(part) === i + 1);
     const declaredSize = new DataView(parts[0].buffer, parts[0].byteOffset).getUint32(8);
     const assembledSize = parts.reduce((n, part, i) => n + part.length - (i === 0 ? 8 : 16), 0);
-    if (declaredSize !== assembledSize) c.status = "partial";
+    if (!contiguous || declaredSize !== assembledSize) c.status = "partial";
     if (sequence(parts[0]) === 1 && hasC2paStoreHeader(parts[0], 8)) {
-      for (const part of parts) c.addC2pa(part.subarray(8));
+      c.c2pa = true;
+      if (!contiguous || declaredSize !== assembledSize) continue;
+      const store = new Uint8Array(assembledSize);
+      let offset = 0;
+      parts.forEach((part, i) => {
+        const data = part.subarray(i === 0 ? 8 : 16);
+        store.set(data, offset);
+        offset += data.length;
+      });
+      c.addC2pa(store);
     } else {
       c.add({ id: "jumbf", label: "JUMBF metadata (not identified as C2PA)", category: "provenance" });
     }
@@ -687,7 +693,7 @@ async function scanIsoBmff(file: Blob, bytes: Uint8Array, c: Collector) {
       ifd0: true,
       exif: true,
       gps: true,
-      xmp: true,
+      xmp: { parse: false },
       iptc: true,
       icc: false,
       mergeOutput: false,
@@ -708,9 +714,7 @@ async function scanIsoBmff(file: Blob, bytes: Uint8Array, c: Collector) {
           hasSerial: exif.BodySerialNumber != null,
         });
       }
-      if (out.xmp) {
-        c.addXmp(typeof out.xmp === "string" ? out.xmp : JSON.stringify(out.xmp));
-      }
+      if (typeof out.xmp === "string") c.addXmp(out.xmp);
       if (out.iptc && Object.keys(out.iptc as object).length) {
         c.add({ id: "iptc", label: "IPTC (captions, keywords, credits)", category: "provenance" });
       }
@@ -720,7 +724,9 @@ async function scanIsoBmff(file: Blob, bytes: Uint8Array, c: Collector) {
   }
   const jumb = indexOfAscii(bytes, "jumb");
   if (jumb >= 4 && hasC2paStoreHeader(bytes, jumb - 4)) {
-    c.addC2pa(bytes.subarray(Math.max(0, jumb - 64), Math.min(bytes.length, jumb + 1_000_000)));
+    const start = jumb - 4;
+    const size = new DataView(bytes.buffer, bytes.byteOffset).getUint32(start);
+    c.addC2pa(bytes.subarray(start, start + size));
   }
 }
 
@@ -747,9 +753,8 @@ export async function scanMetadata(file: Blob, preloaded?: Uint8Array): Promise<
     else if (format === "webp") scanWebp(bytes, c);
     else if (format === "heif" || format === "avif") await scanIsoBmff(file, bytes, c);
     else c.status = "unsupported";
-  } catch (error) {
+  } catch {
     c.status = "partial";
-    console.warn("metadata scan stopped early", error);
   }
   return c.finish(format);
 }
