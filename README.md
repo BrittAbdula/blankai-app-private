@@ -107,6 +107,21 @@ Use the `image_check_` event prefix in GA4. For batch adoption compare unique us
 
 Selection and usage events include `selected`, `zip_selected`, `preflight`, `appended`, `import_failed`, `started`, `retry`, `cancelled`, `limited`, `failed`, `finished` and `export`. Each `finished` covers a run until the queue drains, including wait time. Parameters include size buckets, input source, counts, duration and HTTP status. Never attach filenames, hashes, file data, raw errors or detection results.
 
+### Video tool analytics
+
+In GA4 filter by `/video-metadata-remover` and the events below. Compare users or sessions and exclude the `blankai_qa` session source. One session can include several files, edits or download clicks.
+
+| Event | When counted |
+| --- | --- |
+| `video_ai_check_completed` | The automatic source check finishes on the original file, including inconclusive results. Copy checks are excluded. |
+| `video_ai_details_open` | The user first expands the result explanation for that file. This measures interest in the explanation. |
+| `video_gps_removed` | A verified copy removes only GPS and location tags. |
+| `video_metadata_removed` | A verified copy removes only other metadata. |
+| `video_gps_metadata_removed` | A verified copy removes both, including removal of an entire XMP packet containing location fields. |
+| `video_download_click` | The user requests the verified copy. Saving to disk cannot be confirmed. |
+
+Each verified cleanup emits exactly one removal event. Cleanup and download share `video_cleanup_scope` (`gps`, `metadata`, `gps_metadata`) and `video_selection` (`default` or `custom`, comparing the final selection with the initial defaults). Default selections can include GPS. Never send filenames, coordinates, metadata values or check results.
+
 ## Environment Variables
 
 All environment variables are optional unless you are enabling a related integration.

@@ -160,11 +160,14 @@ export default function PrivacyPolicy() {
                 It records pages visited, referring pages, approximate location
                 (country or city level, derived from your IP address), device and
                 browser type, and product events such as processing a batch,
-                opening label guidance or clicking download. Diagnostics can
+                opening label guidance or clicking download. For video tools we
+                count completed checks, opening the explanation, and cleanups
+                and downloads by category (GPS, other metadata, or both) and
+                whether the selected options match the defaults. Diagnostics can
                 include format, size and resolution ranges, image counts,
                 processing mode and version, queue duration, ZIP import, report export, failure stage, selected publishing
                 platform and whether you used a sample or your own files.
-                These events never include your images, file names, or the
+                These events never include your images, videos, file names, check results, or the
                 contents of any metadata or raw error messages. Google Analytics uses cookies to
                 distinguish visits; see Section 4. You can opt out with Google&apos;s
                 browser add-on at tools.google.com/dlpage/gaoptout or by blocking

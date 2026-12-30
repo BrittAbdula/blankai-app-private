@@ -381,6 +381,48 @@ try {
   assert.match(await page.$eval('main input[type=file]', node => node.accept), /\.mp4,\.mov/);
   assert.ok(!requests.some(url => /\/(videoCredentials-|c2pa_bg-)/.test(url)), 'credential SDK must be lazy');
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth));
+  await mockEvents();
+  const video = path.join(downloads, 'PRIVATE.mp4');
+  await writeFile(video, 'bad file');
+  await (await page.$('#video input[type=file]')).uploadFile(video);
+  await page.waitForSelector('#video [role=alert]');
+  assert.deepEqual(await page.evaluate(() => window.events), []);
+
+  // An MP4 container with GPS and encoder tags. The scan doesn't need decodable frames.
+  const box = (type, ...parts) => {
+    const data = Buffer.concat([Buffer.alloc(4), Buffer.from(type, 'latin1'), ...parts]);
+    data.writeUInt32BE(data.length);
+    return data;
+  };
+  const track = box('trak', box('mdia', box('hdlr', Buffer.alloc(8), Buffer.from('vide'), Buffer.alloc(12))));
+  const tags = box('udta', box('©xyz', Buffer.from('+12.3456+023.4567/')), box('©too', Buffer.from('Private editor')));
+  await writeFile(video, Buffer.concat([box('ftyp', Buffer.from('isom'), Buffer.alloc(4)), box('moov', track, tags), box('mdat', Buffer.from('media'))]));
+  await (await page.$('#video input[type=file]')).uploadFile(video);
+  await page.waitForSelector('#video summary');
+  assert.deepEqual(await page.evaluate(() => window.events), [{ name: 'video_ai_check_completed', params: {} }]);
+  await page.click('#video summary');
+  await page.waitForFunction(() => window.events.length === 2);
+  await page.click('#video summary');
+  await page.click('#video summary');
+  for (const scope of ['gps_metadata', 'gps', 'metadata']) {
+    if (scope !== 'gps_metadata') {
+      await page.click('#video button::-p-text(Change selection)');
+      await page.click('#video input[aria-label="Software & encoder tags"]');
+      if (scope === 'metadata') await page.click('#video input[aria-label="GPS & location"]');
+    }
+    await page.click('#video button::-p-text(Remove selected metadata)');
+    await page.waitForSelector('#video button::-p-text(Download clean copy)');
+    await page.click('#video button::-p-text(Download clean copy)');
+  }
+  assert.deepEqual(await page.evaluate(() => window.events), [
+    { name: 'video_ai_check_completed', params: {} },
+    { name: 'video_ai_details_open', params: {} },
+    ...['gps_metadata', 'gps', 'metadata'].flatMap(scope => {
+      const params = { video_cleanup_scope: scope, video_selection: scope === 'gps_metadata' ? 'default' : 'custom' };
+      return [{ name: `video_${scope}_removed`, params }, { name: 'video_download_click', params }];
+    }),
+  ]);
+  console.log('PASS: video check, explanation, three cleanup scopes and downloads with action-only analytics');
 
   assert.ok(urls.includes('https://blankai.app/openai-image-checker'));
   await page.goto(origin + '/openai-image-checker', { waitUntil: 'networkidle0' });

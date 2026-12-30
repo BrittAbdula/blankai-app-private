@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { usePageMeta } from "@/hooks/usePageMeta";
+import { trackEvent } from "@/lib/analytics";
 import { breadcrumbJsonLd, webAppJsonLd } from "@/lib/site";
 import { formatBytes } from "@/lib/imageProcessor";
 import { cleanVideo, scanVideo, videoTags, type VideoScan, type VideoTag } from "@/lib/videoMetadata";
@@ -59,6 +60,7 @@ type Report = { scan: VideoScan; credential?: VideoCredential };
 
 function Origin({ scan, credential }: Report) {
   const claims = credential && "sources" in credential ? credential : undefined;
+  const opened = useRef(false);
   return (
     <section className="space-y-2 break-words text-sm leading-6 text-slate-400">
       <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-foreground">
@@ -77,6 +79,14 @@ function Origin({ scan, credential }: Report) {
       ) : <p>No embedded C2PA credentials found.{!scan.sources.length && " No recognized AI declaration in the inspected tags."}</p>}
       {scan.sources.length > 0 && <p className="text-foreground">File tags · {sourceSummary(scan.sources)}</p>}
       <p>Metadata can be missing or edited. This check can’t prove a video is real or detect watermarks in the picture or sound.</p>
+      <details onToggle={e => {
+        if (!e.currentTarget.open || opened.current) return;
+        opened.current = true;
+        trackEvent("video_ai_details_open");
+      }}>
+        <summary className="cursor-pointer text-cyan hover:underline">How to read this result</summary>
+        <p>A camera or an editor can sign a video. Check what the signer declares about AI generation or editing. Unsigned file tags can be changed independently. If no declaration is found, the source is unknown.</p>
+      </details>
     </section>
   );
 }
@@ -101,10 +111,18 @@ function Preview({ file }: { file: File }) {
 function Review({ file, original, clear }: { file: File; original: Report; clear: () => void }) {
   const { scan, credential } = original;
   const found = tags.filter(tag => scan.fields.some(f => f.key === tag));
-  const [selected, setSelected] = useState(() => found.filter(tag => tag !== "c2pa" && tag !== "aigc" && (tag !== "xmp" || scan.xmpLocation)));
+  const defaults = found.filter(tag => tag !== "c2pa" && tag !== "aigc" && (tag !== "xmp" || scan.xmpLocation));
+  const [selected, setSelected] = useState(defaults);
   const [output, setOutput] = useState<(Report & { file: Blob }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const gps = selected.includes("location") || (scan.xmpLocation && selected.includes("xmp"));
+  const metadata = selected.some(tag => tag !== "location");
+  const cleanup = {
+    video_cleanup_scope: gps ? (metadata ? "gps_metadata" : "gps") : "metadata",
+    video_selection: selected.length === defaults.length && defaults.every(tag => selected.includes(tag)) ? "default" : "custom",
+  };
 
   async function clean() {
     setBusy(true);
@@ -112,6 +130,7 @@ function Review({ file, original, clear }: { file: File; original: Report; clear
     try {
       const copy = await cleanVideo(file, scan, selected);
       setOutput({ ...copy, credential: await verify(copy.file, copy.scan) });
+      trackEvent(`video_${cleanup.video_cleanup_scope}_removed`, cleanup);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not verify the copy. Your original is unchanged.");
     } finally {
@@ -126,6 +145,7 @@ function Review({ file, original, clear }: { file: File; original: Report; clear
     link.href = URL.createObjectURL(output.file);
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    trackEvent("video_download_click", cleanup);
   }
 
   return (
@@ -224,6 +244,7 @@ function VideoTool() {
     try {
       const scan = await scanVideo(file);
       setVideo({ file, original: { scan, credential: await verify(file, scan) } });
+      trackEvent("video_ai_check_completed");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not read this video.");
     } finally {
