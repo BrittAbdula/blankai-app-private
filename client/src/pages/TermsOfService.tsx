@@ -24,7 +24,7 @@ export default function TermsOfService() {
     window.scrollTo(0, 0);
   }, []);
 
-  const lastUpdated = "September 25, 2026";
+  const lastUpdated = "December 29, 2026";
   const effectiveDate = "September 25, 2026";
   const contactEmail = "support@blankai.app";
   const siteUrl = "https://blankai.app";
@@ -79,7 +79,12 @@ export default function TermsOfService() {
 
           <Section id="description" title="2. Description of Service">
             <p>
-              BlankAI provides a free, browser-based tool that allows users to remove metadata (including EXIF data, GPS tags, C2PA content credentials, XMP/IPTC data, and AI-specific signatures) from digital images, inspect metadata, and compare images. It does not remove invisible watermarks embedded in image pixels (such as SynthID) or visible watermarks. All processing occurs entirely within the user's web browser; no images are transmitted to or stored on our servers.
+              BlankAI provides a free, browser-based tool that allows users to remove metadata (including EXIF data, GPS tags, C2PA content credentials, XMP/IPTC data, and AI-specific signatures) from digital images, inspect metadata, and compare images. It does not remove invisible watermarks embedded in image pixels (such as SynthID) or visible watermarks. These tools run in your browser.
+            </p>
+            <p>
+              The separate OpenAI Image Checker sends an image through BlankAI to OpenAI only when you request an upload.
+              Only submit files you have permission to share. The results describe supported OpenAI signals and cannot establish
+              authorship or prove an image is authentic. See our <Link href="/privacy" className="text-cyan underline">Privacy Policy</Link> for details.
             </p>
             <p>
               The Service is provided "as is" and "as available." We reserve the right to modify, suspend, or discontinue any aspect of the Service at any time without notice.

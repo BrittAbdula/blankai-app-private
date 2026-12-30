@@ -2,8 +2,8 @@
 
 BlankAI is an image metadata cleaner focused on privacy-first, browser-only processing.
 
-- No uploads
-- No server-side image processing
+- Metadata scans, cleaning, comparisons and redaction stay on the device
+- The OpenAI Image Checker previews batches locally and uploads confirmed images individually
 - JPG, PNG and WebP are cleaned without re-encoding, so the pixels stay identical
 - Cloudflare Pages friendly deployment
 
@@ -52,7 +52,7 @@ Repository: [BrittAbdula/blankai-app](https://github.com/BrittAbdula/blankai-app
 - `heic2any` for client-side HEIC conversion
 - `jszip` for multi-file ZIP export
 - Express for the optional Node static server
-- Cloudflare Pages for static hosting
+- Cloudflare Pages for static hosting and one Pages Function for OpenAI verification
 
 ## Local Development
 
@@ -87,6 +87,25 @@ pnpm run cf:deploy
 
 Routing: each route is a static `<route>.html` file, which Cloudflare Pages serves at `/<route>`. Unknown URLs return `404.html` with a real 404 status. Landing page content lives in `client/src/data/landingPages.ts`; blog posts in `client/src/data/blogPosts.ts`. New entries are routed, prerendered and added to the sitemap automatically.
 
+## OpenAI Image Checker
+
+At `/openai-image-checker`, select or drop up to 20 images. ZIP files are read locally with a 100 MiB archive limit, 200 entries and 100 MiB of extracted images per selection. Encrypted entries, nested archives, excessive compression and byte-identical duplicates are skipped. Adding images during verification leaves them in the preview until separately confirmed.
+
+Verification sends one original JPEG, PNG, WebP or GIF up to 10 MiB per `POST /api/openai-image-check`. The server replaces the filename, sends unchanged bytes to the [OpenAI Content Provenance API](https://developers.openai.com/api/docs/guides/content-provenance) and returns separate C2PA and SynthID results. A negative result cannot establish authorship. The CSV snapshot includes all listed rows, with filenames off by default. The queue and reports live only in the open tab.
+
+- In Cloudflare Pages, set `OPENAI_API_KEY` as an encrypted secret for the intended environment of `blankai-app` and deploy with the repository’s `functions/` directory. Never use a `VITE_` prefix for the key. The function returns 503 when the secret is absent.
+- For a local Pages preview, set the secret in the ignored `.dev.vars`, then run `pnpm run cf:build` and `wrangler pages dev dist/public`. Vite and the optional Node server read the variable from the server process environment.
+- Production Pages calls the private `blankai-verification-limit` Worker through `IMAGE_CHECK_LIMITER` before reading the file. The [Cloudflare rate limiter](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) allows five verification requests per IP per 60 seconds per Cloudflare location. Counters are approximate. Excess requests get HTTP 429 with a 60-second retry hint. The service only receives the IP address. A missing or unavailable service fails closed with HTTP 503.
+- The browser starts at most five requests per rolling 61 seconds, with up to two in flight on desktop or one below 768 px. HTTP 429 pauses the queue for `Retry-After` (default 60 seconds) and automatically retries the affected image once. Pausing and cancelling pending rows leave in-flight requests alone.
+- Deploy the limiter before the first Pages release or when its settings change with `npx wrangler@4.177.0 deploy --config workers/verification-limit/wrangler.jsonc`. It has no public route. Local Vite, Node and loopback Pages previews do not use the production limiter.
+- Run `pnpm test` and, after building, `pnpm run test:seo` for mock-only verification. Neither requires an OpenAI key.
+
+### Image checker analytics
+
+Use the `image_check_` event prefix in GA4. For batch adoption compare unique users or sessions with `batch_ready`, `batch_started`, `batch_completed` and `batch_export`. A queue becomes a batch at two valid images. Completion means all current rows have results. Export measures a CSV click and can include unfinished rows. Additional uploads can produce multiple events in a session.
+
+Selection and usage events include `selected`, `zip_selected`, `preflight`, `appended`, `import_failed`, `started`, `retry`, `cancelled`, `limited`, `failed`, `finished` and `export`. Each `finished` covers a run until the queue drains, including wait time. Parameters include size buckets, input source, counts, duration and HTTP status. Never attach filenames, hashes, file data, raw errors or detection results.
+
 ## Environment Variables
 
 All environment variables are optional unless you are enabling a related integration.
@@ -118,6 +137,7 @@ vite.config.ts         Main Vite config
 ## Key Routes
 
 - `/` main metadata remover
+- `/openai-image-checker` local preview and optional OpenAI verification
 - `/exif-viewer` metadata inspection tool
 - `/image-diff` original vs processed comparison
 - `/screenshot-redactor` local screenshot privacy redaction

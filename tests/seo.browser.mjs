@@ -1,6 +1,6 @@
 // Run after pnpm build: node tests/seo.browser.mjs
 import assert from 'node:assert/strict';
-import { access, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import express from 'express';
@@ -9,6 +9,24 @@ import puppeteer from 'puppeteer-core';
 
 const root = path.resolve('dist/public');
 const app = express();
+const verificationUploads = [];
+let holdUploads;
+let inflight = 0;
+let peak = 0;
+app.post('/api/openai-image-check', express.raw({ type: 'image/*', limit: '10mb' }), async (req, res) => {
+  verificationUploads.push(req.body);
+  const number = verificationUploads.length;
+  if (number === 1) return res.set('Retry-After', '1').sendStatus(429);
+  peak = Math.max(peak, ++inflight);
+  await holdUploads;
+  inflight--;
+  if (number === 5) return res.sendStatus(502);
+  res.json({
+    c2pa: { type: 'c2pa', outcome: 'not_detected', validation_state: 'invalid', issuer: 'Unverified issuer' },
+    synthid: { type: 'synthid', outcome: number === 2 ? 'detected' : 'not_detected',
+      model: 'gpt-image', generated_at: '2026-07-27T18:34:12Z' },
+  });
+});
 // Cloudflare Pages resolves /blog.html before the /blog/ article directory.
 app.use(async (req, res, next) => {
   if (req.path === '/' || path.extname(req.path)) return next();
@@ -61,6 +79,14 @@ try {
     if (['/instagram-ai-info-label', '/tiktok-ai-generated-label', '/remove-ai-content-credentials',
         '/remove-metadata-from-chatgpt-images', '/remove-metadata-from-apple-image-playground-images'].includes(route)) {
       assert.match(html, /href="\/ai-info-remover(?:#tiktok)?"/, route);
+    }
+    if (['/', '/ai-info-remover', '/ai-generator-metadata', '/remove-ai-content-credentials', '/remove-metadata-from-chatgpt-images',
+        '/blog/does-removing-metadata-remove-synthid', '/blog/c2pa-vs-synthid-vs-iptc-ai-image-labels'].includes(route)) {
+      assert.ok(html.split('<footer')[0].includes('href="/openai-image-checker"'), route);
+    }
+    if (route === '/openai-image-checker') {
+      assert.match(html, /href="\/blog\/does-removing-metadata-remove-synthid"/);
+      assert.match(html, /OpenAI Content Provenance API/);
     }
     if (route === '/ai-info-remover') {
       assert.match(html, /trainedAlgorithmicMedia/);
@@ -346,6 +372,131 @@ try {
   assert.ok(await page.evaluate(() => window.events.some(e => e.name === 'remover_report_failed')));
   blockReports = false;
   console.log('PASS: 320px viewport, missing viewer and report scripts, clean PNG still downloadable');
+
+  assert.ok(urls.includes('https://blankai.app/openai-image-checker'));
+  await page.goto(origin + '/openai-image-checker', { waitUntil: 'networkidle0' });
+  await (await page.$('main input[type=file]')).uploadFile(marked);
+  const verify = 'button[aria-describedby=upload-notice]';
+  await page.waitForSelector(verify);
+  assert.match(await page.$eval('main', node => node.innerText), /C2PA manifest found/);
+  assert.equal(verificationUploads.length, 0, 'selecting a photo must not upload it');
+  await page.click(verify);
+  await page.waitForSelector('main [role=alert]');
+  assert.match(await page.$eval('main [role=alert]', node => node.innerText), /Too many checks/);
+  assert.deepEqual(verificationUploads[0], await readFile(marked));
+  await page.waitForFunction(() => document.body.innerText.includes('OpenAI signal detected'));
+  assert.equal(verificationUploads.length, 2, 'a single automatic retry after a rate limit');
+  const report = await page.$eval('main [role=status]', node => node.innerText);
+  assert.match(report, /Invalid credentials/);
+  assert.match(report, /gpt-image/);
+  assert.match(report, /27 Jul 2026/);
+  assert.doesNotMatch(report, /Unverified issuer/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.evaluate(() => [...document.querySelectorAll('main button')].find(b => b.innerText.includes('Choose another')).click());
+  await page.waitForSelector('main input[type=file]');
+  await (await page.$('main input[type=file]')).uploadFile(path.resolve('client/public/examples/png-metadata-demo.png'));
+  await page.waitForSelector(verify);
+  assert.equal(verificationUploads.length, 2);
+  await page.click(verify);
+  await page.waitForFunction(() => document.body.innerText.includes('No OpenAI signals detected'));
+  assert.doesNotMatch(await page.$eval('main [role=status]', node => node.innerText), /gpt-image/);
+  assert.equal(verificationUploads.length, 3);
+  console.log('PASS: local preview, explicit uploads, rate limit, independent results and reset');
+
+  await page.setViewport({ width: 1280, height: 900 });
+  await page.reload({ waitUntil: 'networkidle0' });
+  await mockEvents();
+  let release;
+  holdUploads = new Promise(resolve => { release = resolve; });
+  const images = await page.$('main input[type=file]');
+  const demo = path.resolve('client/public/examples/png-metadata-demo.png');
+  await images.uploadFile(jpeg, demo, marked);
+  await page.waitForSelector(verify);
+  assert.equal(verificationUploads.length, 3, 'multi-select is local');
+  await page.click(verify);
+  await page.waitForFunction(() => document.body.innerText.includes('2 checking'));
+  await page.click('::-p-text(Pause queue)');
+  const archive = new JSZip();
+  const webp = await readFile('client/public/examples/ai-label-crane-preview.webp');
+  archive.file('folder/PRIVATE.webp', webp);
+  archive.file('duplicate.png', await readFile(demo));
+  archive.file('note.txt', 'skipped');
+  const inputZip = path.join(downloads, 'PRIVATE.zip');
+  await writeFile(inputZip, await archive.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
+  await images.uploadFile(inputZip);
+  await page.waitForFunction(() => document.body.innerText.includes('Duplicate image'));
+  assert.equal(peak, 2);
+  assert.equal(verificationUploads.length, 5);
+  release();
+  await page.waitForFunction(() => document.body.innerText.includes('1 failed'));
+  assert.equal(verificationUploads.length, 5, 'paused queue stays paused');
+  await page.click('::-p-text(Resume)');
+  await page.waitForFunction(() => document.body.innerText.includes('2 of 4 verified'));
+  assert.equal(verificationUploads.length, 6, 'new ZIP rows still await consent');
+  await page.click('::-p-text(Retry failed)');
+  await page.waitForFunction(() => document.body.innerText.includes('3 of 4 verified'));
+  assert.equal(verificationUploads.length, 7);
+  await page.click(verify);
+  await page.waitForFunction(() => document.body.innerText.includes('4 of 4 verified'));
+  assert.equal(verificationUploads.length, 8);
+  assert.deepEqual(verificationUploads[7], webp);
+  assert.equal(peak, 2);
+  await page.select('select[aria-label="Filter results"]', 'Detected');
+  await page.waitForFunction(() => document.body.innerText.includes('No images match'));
+  await page.click('::-p-text(Export CSV)');
+  const csvPath = path.join(downloads, 'blankai-image-report.csv');
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (await access(csvPath).then(() => true, () => false)) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  const csv = await readFile(csvPath, 'utf8');
+  assert.equal(csv.trim().split('\r\n').length, 5);
+  assert.doesNotMatch(csv, /PRIVATE|gpt-image|Unverified issuer|Filename/);
+  const batchEvents = await page.evaluate(() => window.events);
+  for (const name of ['selected', 'preflight', 'zip_selected', 'batch_ready', 'appended', 'started',
+    'batch_started', 'failed', 'retry', 'finished', 'batch_completed', 'export', 'batch_export']) {
+    assert.ok(batchEvents.some(event => event.name === 'image_check_' + name), name);
+  }
+  assert.doesNotMatch(JSON.stringify(batchEvents), /PRIVATE|gpt-image|Unverified issuer|sample\.jpg|not_detected|png-metadata/);
+  await page.setViewport({ width: 320, height: 700 });
+  await page.select('select[aria-label="Filter results"]', 'All');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.click('::-p-text(Clear all)');
+  await images.uploadFile(demo);
+  await page.waitForSelector(verify);
+  await page.click(verify);
+  await page.waitForFunction(() => document.body.innerText.includes('Five checks per minute'));
+  await page.click('::-p-text(Cancel pending)');
+  await page.waitForSelector(verify);
+  assert.equal(verificationUploads.length, 8, 'clear cannot reset pacing or send cancelled rows');
+  console.log('PASS: concurrent checks, pause, ZIP append, deduplication, retry, CSV, analytics and pacing');
+
+  // Exercise all four pacing windows against the mock server, with only the page's clock advanced.
+  await page.reload({ waitUntil: 'networkidle0' });
+  peak = 0;
+  await page.evaluate(async () => {
+    const bytes = await (await fetch('/examples/png-metadata-demo.png')).blob();
+    const files = new DataTransfer();
+    for (let n = 0; n < 20; n++) files.items.add(new File([bytes, String(n)], n + '.png'));
+    document.querySelector('section[aria-label="Image verification"]').dispatchEvent(
+      new DragEvent('drop', { bubbles: true, dataTransfer: files }));
+    const now = Date.now;
+    window.clockOffset = 0;
+    Date.now = () => now() + window.clockOffset;
+  });
+  await page.waitForSelector(verify);
+  await page.click(verify);
+  for (const verified of [5, 10, 15]) {
+    await page.waitForFunction(n => document.body.innerText.includes(n + ' of 20 verified')
+      && document.body.innerText.includes('Five checks per minute'), {}, verified);
+    assert.equal(verificationUploads.length, 8 + verified);
+    await page.evaluate(() => { window.clockOffset += 62000; });
+  }
+  await page.waitForFunction(() => document.body.innerText.includes('20 of 20 verified'));
+  assert.equal(verificationUploads.length, 28);
+  assert.equal(peak, 1);
+  assert.equal(new Set(verificationUploads.slice(8).map(bytes => bytes.toString('base64'))).size, 20);
+  console.log('PASS: 20 unique dropped images resume in four windows with no duplicate requests');
 
   requests.length = 0;
   await page.goto(`${origin}/blog`, { waitUntil: 'networkidle0' });

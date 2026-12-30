@@ -1,0 +1,14 @@
+{
+  "name": "blankai-verification-limit",
+  "main": "index.js",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": false,
+  "preview_urls": false,
+  "ratelimits": [
+    {
+      "name": "VERIFICATIONS",
+      "namespace_id": "1832754201",
+      "simple": { "limit": 5, "period": 60 }
+    }
+  ]
+}

@@ -14,18 +14,18 @@ export default function PrivacyPolicy() {
   usePageMeta({
     title: "Privacy Policy | BlankAI",
     description:
-      "BlankAI Privacy Policy. We never store, upload, or access your images. All processing is 100% browser-based. Learn how we protect your privacy.",
+      "Learn which BlankAI tools process images locally and what happens when you choose to upload an image for OpenAI verification.",
     canonical: "https://blankai.app/privacy",
     ogTitle: "Privacy Policy | BlankAI",
     ogDescription:
-      "BlankAI never stores or uploads your images. All processing is 100% browser-based and private.",
+      "Metadata cleaning stays local. The OpenAI Image Checker uploads only when you confirm.",
   });
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
 
-  const lastUpdated = "December 27, 2026";
+  const lastUpdated = "December 29, 2026";
   const effectiveDate = "September 25, 2026";
   const contactEmail = "support@blankai.app";
   const siteUrl = "https://blankai.app";
@@ -57,12 +57,8 @@ export default function PrivacyPolicy() {
             </span>
           </div>
           <p className="mt-4 text-muted-foreground text-base leading-relaxed max-w-2xl">
-            BlankAI is built on a single principle:{" "}
-            <strong className="text-foreground">
-              your images never leave your device.
-            </strong>{" "}
-            This policy explains what we collect, what we don't, and how we
-            protect your privacy.
+            <strong className="text-foreground">Metadata cleaning stays on your device.</strong>{" "}
+            The separate OpenAI Image Checker sends a file for verification only when you choose to upload it.
           </p>
         </div>
 
@@ -71,8 +67,8 @@ export default function PrivacyPolicy() {
           {[
             {
               icon: Server,
-              title: "Zero Server Uploads",
-              desc: "All image processing happens 100% in your browser. We never receive, store, or transmit your images.",
+              title: "Local by Default",
+              desc: "Selecting an image for preview does not send it to BlankAI or OpenAI.",
               color: "text-green-400",
               bg: "bg-green-500/5 border-green-500/20",
             },
@@ -115,14 +111,8 @@ export default function PrivacyPolicy() {
               information in connection with your use of the Service.
             </p>
             <p>
-              BlankAI is a browser-based image processing tool. The core
-              functionality — removing AI metadata, EXIF data, C2PA credentials,
-              GPS tags, and other hidden image metadata — is executed entirely within
-              your web browser using the File, Canvas and Web Crypto APIs.{" "}
-              <strong>
-                At no point during image processing are your images transmitted
-                to our servers or any third-party server.
-              </strong>
+              Metadata inspection and cleaning, format conversion and image comparison run in your browser.
+              These tools do not send your images to us or any third party.
             </p>
             <p>
               The Screenshot Redactor downloads recognition software and models from this site only when you start a scan.
@@ -133,37 +123,24 @@ export default function PrivacyPolicy() {
 
           <Section
             id="no-image-data"
-            title="2. Image Data — What We Don't Collect"
+            title="2. Image Data and Optional OpenAI Verification"
           >
             <p>
-              We want to be unambiguous:{" "}
-              <strong>
-                BlankAI does not collect, receive, store, process, or transmit
-                your images in any form.
-              </strong>{" "}
-              When you upload an image to BlankAI:
+              Choosing images or a ZIP in the <a href="/openai-image-checker" className="text-cyan underline">OpenAI Image Checker</a> opens
+              a local preview. ZIP extraction and duplicate detection run on your device. Confirming verification sends
+              each selected image, including any embedded location, camera or other metadata, to a BlankAI function
+              hosted on Cloudflare. The archive stays on your device. Added images require a new confirmation.
+              Rate-limited uploads retry once automatically. CSV reports are created locally and omit filenames by default.
             </p>
-            <ul>
-              <li>
-                The image is loaded directly into your browser's memory via the
-                HTML5 File API.
-              </li>
-              <li>
-                All processing (metadata scanning and removal, format conversion
-                and hash computation) occurs locally on your device.
-              </li>
-              <li>
-                The processed image is returned to you as a downloadable file
-                generated in your browser.
-              </li>
-              <li>
-                No image data, metadata, or file content is sent over the
-                network at any point.
-              </li>
-            </ul>
             <p>
-              This architecture is by design. We cannot access your images even
-              if we wanted to.
+              The function forwards the original bytes under a generic filename to OpenAI’s Content Provenance API.
+              It returns the C2PA and SynthID results to your browser. BlankAI does not save the image or report,
+              log their contents, or send them to analytics.
+            </p>
+            <p>
+              OpenAI processes the file under its <a className="text-cyan underline" href="https://developers.openai.com/api/docs/guides/your-data">API data controls</a>.
+              Abuse monitoring logs may include content and are normally retained for up to 30 days, subject to exceptions.
+              To keep a sensitive file on your device, use the local preview only.
             </p>
           </Section>
 
@@ -172,8 +149,7 @@ export default function PrivacyPolicy() {
             title="3. Information We Do Collect"
           >
             <p>
-              While we don't collect image data, we do collect limited,
-              non-personal information to operate and improve the Service:
+              We also process limited usage information to operate and improve the Service.
             </p>
 
             <SubSection title="3.1 Analytics Data">
@@ -184,7 +160,7 @@ export default function PrivacyPolicy() {
                 browser type, and product events such as processing a batch,
                 opening label guidance or clicking download. Diagnostics can
                 include format, size and resolution ranges, image counts,
-                processing mode and version, failure stage, selected publishing
+                processing mode and version, queue duration, ZIP import, report export, failure stage, selected publishing
                 platform and whether you used a sample or your own files.
                 These events never include your images, file names, or the
                 contents of any metadata or raw error messages. Google Analytics uses cookies to
@@ -209,8 +185,7 @@ export default function PrivacyPolicy() {
                 The site is hosted on Cloudflare Pages. Cloudflare processes
                 standard request data, such as IP address, browser type,
                 requested URL and timestamps, to deliver the site and protect it
-                from abuse. We do not run our own application servers and do not
-                build personal profiles from this data.
+                from abuse. We do not build personal profiles from this data.
               </p>
             </SubSection>
 
@@ -282,8 +257,13 @@ export default function PrivacyPolicy() {
                 <tbody className="text-muted-foreground">
                   <tr className="border-b border-border/50">
                     <td className="py-2 pr-4">Cloudflare</td>
-                    <td className="py-2 pr-4">CDN, DDoS protection, DNS</td>
-                    <td className="py-2">IP address, request metadata</td>
+                    <td className="py-2 pr-4">Hosting, protection and verification requests</td>
+                    <td className="py-2">IP address, request metadata and optional verification uploads</td>
+                  </tr>
+                  <tr className="border-b border-border/50">
+                    <td className="py-2 pr-4">OpenAI</td>
+                    <td className="py-2 pr-4">Optional provenance checks</td>
+                    <td className="py-2">Image and embedded metadata only when you request verification</td>
                   </tr>
                   <tr className="border-b border-border/50">
                     <td className="py-2 pr-4">Google Analytics</td>
@@ -322,16 +302,8 @@ export default function PrivacyPolicy() {
 
           <Section id="data-security" title="6. Data Security">
             <p>
-              All connections to BlankAI are encrypted via HTTPS/TLS. Because
-              image processing occurs entirely in your browser, the primary
-              security boundary is your own device. We recommend using an
-              up-to-date browser and operating system to ensure the security of
-              your local processing environment.
-            </p>
-            <p>
-              For the limited data that is collected (analytics and request
-              data), we rely on the security practices of Google and Cloudflare
-              and restrict account access to the people who run BlankAI.
+              BlankAI uses HTTPS for uploads and verification requests. The OpenAI API key stays on the server.
+              Verification responses tell browsers and shared caches not to store the report.
             </p>
           </Section>
 

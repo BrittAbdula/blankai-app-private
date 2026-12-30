@@ -2,6 +2,8 @@ import { jsxLocPlugin } from "@builder.io/vite-plugin-jsx-loc";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { imageCheck } from "./server/imageCheck";
+import { imageCheckPath } from "./shared/openaiImage";
 import { defineConfig } from "vite";
 import { heicFullRange } from "./scripts/vite-heic-full-range";
 import { stripMediapipeLogging } from "./scripts/vite-strip-mediapipe-logging";
@@ -11,6 +13,15 @@ export default defineConfig(({ command }) => ({
   // out of production builds so the prerendered HTML stays lean.
   plugins: [
     react(),
+    {
+      name: "openai-image-check",
+      configureServer(server) {
+        server.middlewares.use(imageCheckPath, imageCheck);
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(imageCheckPath, imageCheck);
+      },
+    },
     tailwindcss(),
     heicFullRange(),
     stripMediapipeLogging(),

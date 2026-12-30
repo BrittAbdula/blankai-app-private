@@ -224,10 +224,13 @@ export default function AiInfoRemover() {
             Try the crane above. Its <Link href="/remove-metadata-from-chatgpt-images" className="text-cyan underline">OpenAI image</Link> contains
             a C2PA manifest and a creation action marked <code className="break-all">trainedAlgorithmicMedia</code>.
             The cleaned PNG re-scan finds neither in the file. Neither scan tests the pixels for SynthID.
+            To check both signals, use the{" "}
+            <Link href="/openai-image-checker" className="text-cyan underline">OpenAI Image Checker</Link> with the original file.
+            That separate check requires uploading it to OpenAI.
           </p>
           <ul className="list-disc space-y-2 pl-5">
             <li>A file can declare an AI edit, such as <Link className="text-cyan underline" href="/remove-metadata-from-apple-image-playground-images">Apple Photos Clean Up</Link>, even when the original was a camera photo.</li>
-            <li>A tool name alone tells you which software appears in the file. Cameras can also add <Link href="/remove-ai-content-credentials" className="text-cyan underline">Content Credentials</Link>. BlankAI does not verify signatures.</li>
+            <li>A tool name alone tells you which software appears in the file. Cameras can also add <Link href="/remove-ai-content-credentials" className="text-cyan underline">Content Credentials</Link>. This local scan does not verify signatures.</li>
             <li>An incomplete scan leaves unread fields. Even a complete scan with no AI declaration cannot rule out AI use.</li>
           </ul>
           <h2 className="font-display text-xl font-semibold text-foreground">Already labeled?</h2>

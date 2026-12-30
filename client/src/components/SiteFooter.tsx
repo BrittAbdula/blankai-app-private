@@ -85,6 +85,7 @@ export default function SiteFooter() {
             title="Tools"
             links={[
               { href: "/", label: "AI Metadata Remover" },
+              { href: "/openai-image-checker", label: "OpenAI Image Checker" },
               { href: "/exif-viewer", label: "EXIF Viewer" },
               { href: "/image-diff", label: "Image Diff" },
               { href: "/screenshot-redactor", label: "Screenshot Redactor" },
@@ -136,7 +137,7 @@ export default function SiteFooter() {
               MIT licensed
             </a>
             <div className="w-1.5 h-1.5 rounded-full bg-green-400" />
-            <span className="text-xs text-muted-foreground font-mono-custom">client-side · no uploads</span>
+            <span className="text-xs text-muted-foreground font-mono-custom">metadata cleaning · no uploads</span>
           </div>
         </div>
       </div>

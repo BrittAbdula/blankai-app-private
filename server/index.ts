@@ -1,3 +1,5 @@
+import { imageCheck } from "./imageCheck";
+import { imageCheckPath } from "../shared/openaiImage";
 import express from "express";
 import { createServer } from "http";
 import path from "path";
@@ -9,6 +11,7 @@ const __dirname = path.dirname(__filename);
 async function startServer() {
   const app = express();
   const server = createServer(app);
+  app.post(imageCheckPath, imageCheck);
 
   // Serve static files from dist/public in production
   const staticPath =

@@ -190,7 +190,7 @@ const FAQS = [
   },
   {
     q: "Are my images uploaded to a server?",
-    a: "No. Files are read and processed in your browser. BlankAI records anonymous page events, such as how many images were cleaned, but never the images or their metadata.",
+    a: "The metadata remover reads and processes files locally. Only the separate OpenAI Image Checker sends an image to OpenAI, and only after you confirm the upload.",
   },
   {
     q: "Which formats are supported?",
@@ -389,8 +389,9 @@ export default function Home() {
               <p className="text-muted-foreground text-base md:text-lg leading-relaxed mt-6 mb-6 max-w-2xl">
                 See the{" "}
                 <strong className="text-foreground">GPS location, device details, C2PA Content Credentials and AI prompts</strong>{" "}
-                hidden in a photo or AI image, remove them, and get a report that re-checks the clean copy. Honest about limits:
-                invisible watermarks like SynthID stay in the pixels.
+                hidden in a photo or AI image, remove them, and get a report that re-checks the clean copy.
+                For SynthID in ChatGPT images, use the separate{" "}
+                <Link href="/openai-image-checker" className="text-cyan underline">OpenAI Image Checker</Link> (upload required).
               </p>
 
               <div className="flex flex-wrap gap-2 mb-6">
@@ -563,7 +564,7 @@ export default function Home() {
           </Suspense>
           <div className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground">
             <Lock className="w-3 h-3 text-cyan" />
-            <span>Your images never leave your device. All processing happens in your browser.</span>
+            <span>Metadata removal runs in your browser. Images stay on your device.</span>
           </div>
         </div>
       </section>

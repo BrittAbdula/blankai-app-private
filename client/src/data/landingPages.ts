@@ -101,14 +101,14 @@ const CHECK_CONTENT_CREDENTIALS = {
   href: "https://contentcredentials.org/verify",
   note: "Shows any C2PA manifest in a file",
 };
-const CHECK_GEMINI = {
-  label: "Gemini app SynthID check",
-  href: "https://gemini.google.com/",
-  note: "Upload and ask “Is this AI-generated?”",
+const CHECK_SYNTHID = {
+  label: "Google SynthID Detector",
+  href: "https://synthid.com/",
+  note: "Upload to Google to check for watermarks from Google and partners",
 };
 const CHECK_OPENAI = {
-  label: "OpenAI content provenance",
-  href: "https://openai.com/index/advancing-content-provenance/",
+  label: "OpenAI Verify",
+  href: "https://openai.com/research/verify/",
   note: "OpenAI's C2PA and SynthID verification",
 };
 
@@ -138,7 +138,7 @@ const SRC = {
 export const HUBS: Record<HubKey, HubData> = {
   generators: {
     key: "generators",
-    dateModifiedISO: "2026-11-12",
+    dateModifiedISO: "2026-12-29",
     path: "/ai-generator-metadata",
     name: "AI generators",
     title: "AI Image Metadata by Generator (2026 Comparison) | BlankAI",
@@ -166,8 +166,9 @@ export const HUBS: Record<HubKey, HubData> = {
         heading: "SynthID is becoming the shared watermark",
         body: [
           "Google's SynthID is now used beyond Google. OpenAI adds it to ChatGPT and API images since May 2026, and Apple documents it for selected Apple Intelligence tools starting with its 27.2 software releases. Google reports more than 100 billion images and videos marked. Meta went its own way with Content Seal, and TikTok and ByteDance use their own watermarks.",
-          "The practical result: removing metadata no longer makes an image from these services unrecognizable to the company that made it. Their checkers read the watermark, not the file's metadata.",
+          "A metadata scan and a watermark check answer different questions. For ChatGPT images, OpenAI can check both the signed credentials and its watermark in the original file.",
         ],
+        link: { href: "/openai-image-checker", label: "Check ChatGPT images for OpenAI provenance signals" },
       },
       {
         heading: "Why the metadata layer still matters to you",
@@ -260,7 +261,7 @@ export const landingPages: LandingPageData[] = [
   // ── Core: C2PA ────────────────────────────────────────────────────────────────
   {
     slug: "remove-ai-content-credentials",
-    dateModifiedISO: "2026-12-27",
+    dateModifiedISO: "2026-12-29",
     kind: "core",
     name: "Remove Content Credentials",
     title: "Remove AI Content Credentials (C2PA) from Images | BlankAI",
@@ -316,9 +317,10 @@ export const landingPages: LandingPageData[] = [
       {
         heading: "What removing them does not do",
         body: [
-          "It does not remove invisible watermarks. Images from Google and OpenAI also carry SynthID, and their checkers will still recognize them. Durable Content Credentials can be looked up again from a watermark. And it does not change your obligations: platforms that ask you to disclose realistic AI content still expect you to.",
+          "It does not remove invisible watermarks. Images from Google and OpenAI can carry SynthID, which their checkers may still recognize. Durable Content Credentials can be looked up again from a watermark. And it does not change your obligations: platforms that ask you to disclose realistic AI content still expect you to.",
           "Some rules apply to removal itself. China's labeling measures prohibit deleting AI labels from generated content. Several generators, including Black Forest Labs and xAI, forbid removing provenance data in their terms. If you publish an AI-generated image, the simplest honest path is to keep its label.",
         ],
+        link: { href: "/openai-image-checker", label: "Check an original image for OpenAI credentials and SynthID" },
       },
     ],
     steps: {
@@ -333,7 +335,7 @@ export const landingPages: LandingPageData[] = [
     faqs: [
       {
         q: "Does removing Content Credentials remove the AI watermark?",
-        a: "No. Content Credentials are metadata. SynthID and similar watermarks are embedded in the pixels and survive re-encoding. Google's and OpenAI's checkers can still identify their images after the credentials are gone.",
+        a: "No. Content Credentials are metadata. SynthID and similar watermarks are embedded in the pixels and can survive re-encoding. Google's and OpenAI's checkers can still identify their images after the credentials are gone.",
       },
       {
         q: "Can someone tell that credentials were removed?",
@@ -352,7 +354,7 @@ export const landingPages: LandingPageData[] = [
         a: "LinkedIn shows its CR icon only when a manifest is present. Instagram reads metadata signals too, but it also relies on your own disclosure and on Meta's rules. See the platform guides for details.",
       },
     ],
-    checkers: [CHECK_CONTENT_CREDENTIALS, CHECK_OPENAI, CHECK_GEMINI],
+    checkers: [CHECK_CONTENT_CREDENTIALS, CHECK_OPENAI, CHECK_SYNTHID],
     sources: [SRC.c2paSpec, SRC.c2paConformance, SRC.openaiProvenance, SRC.googleIdentify, SRC.euCode, SRC.chinaMeasures],
     related: [
       "/ai-generator-metadata",
@@ -445,7 +447,7 @@ export const landingPages: LandingPageData[] = [
   // ── Generator: ChatGPT ────────────────────────────────────────────────────────
   {
     slug: "remove-metadata-from-chatgpt-images",
-    dateModifiedISO: "2026-12-27",
+    dateModifiedISO: "2026-12-29",
     kind: "generator",
     hub: "generators",
     name: "ChatGPT Images",
@@ -453,10 +455,10 @@ export const landingPages: LandingPageData[] = [
     description:
       "ChatGPT and OpenAI API images carry a C2PA manifest and, since May 2026, a SynthID watermark. See what each layer holds, remove the metadata, and know what stays.",
     h1: "Remove Metadata from ChatGPT Images",
-    eyebrow: "OpenAI · ChatGPT Images 2.5",
+    eyebrow: "OpenAI · ChatGPT Images",
     intro:
-      "Every image made with ChatGPT, Codex or the OpenAI API is saved with a signed C2PA manifest that names OpenAI's tools as the creator. Since 19 May 2026 OpenAI also adds Google's SynthID watermark to the pixels. BlankAI removes the manifest and any other metadata. It cannot remove SynthID, so OpenAI's and Google's checkers will still recognize the image.",
-    toolHeading: "Check a ChatGPT image",
+      "ChatGPT downloads can carry a signed C2PA manifest and an invisible SynthID watermark. This tool removes embedded metadata locally. A watermark in the pixels can still identify an OpenAI image after the manifest is gone.",
+    toolHeading: "Check ChatGPT image metadata",
     toolIntro: "Drop a ChatGPT download to see its C2PA manifest, then save a clean copy in the same format.",
     layersTitle: "What OpenAI puts in ChatGPT images",
     layers: [
@@ -477,9 +479,10 @@ export const landingPages: LandingPageData[] = [
       {
         heading: "What OpenAI embeds, and why",
         body: [
-          "OpenAI has attached C2PA credentials to its images since the DALL-E 3 era. In May 2026 it went further: every image from ChatGPT, Codex and the API now also carries SynthID, the invisible watermark Google developed, and OpenAI published a public verification tool. ChatGPT Images 2.5, released on 8 September 2026, keeps the same approach; OpenAI says ChatGPT and the API now produce more than 3 billion images a week.",
+          "For a source check, keep your original download. The local tool above looks for a C2PA manifest in the file. The separate checker below sends the image to OpenAI only when you choose to upload it. OpenAI checks the credentials and looks for its SynthID watermark independently.",
           "These marks are not going away. The EU AI Act's marking duty has applied since August 2026 and California's AI Transparency Act requires covered providers to embed latent disclosures. OpenAI signed the EU's Code of Practice on AI-generated content.",
         ],
+        link: { href: "/openai-image-checker", label: "Verify a ChatGPT image with the OpenAI Image Checker" },
       },
       {
         heading: "Why clean a ChatGPT image at all",
@@ -522,7 +525,7 @@ export const landingPages: LandingPageData[] = [
         a: "Drop it into BlankAI or the EXIF Viewer, or upload it to contentcredentials.org/verify. A cleaned copy shows no manifest.",
       },
     ],
-    checkers: [CHECK_OPENAI, CHECK_GEMINI, CHECK_CONTENT_CREDENTIALS],
+    checkers: [CHECK_OPENAI, CHECK_SYNTHID, CHECK_CONTENT_CREDENTIALS],
     sources: [SRC.openaiProvenance, SRC.openaiImages25, SRC.petapixelOpenai, SRC.googleIdentify, SRC.euCode],
     related: [
       "/ai-generator-metadata",
@@ -536,6 +539,7 @@ export const landingPages: LandingPageData[] = [
   // ── Generator: Gemini / Nano Banana ───────────────────────────────────────────
   {
     slug: "remove-metadata-from-gemini-images",
+    dateModifiedISO: "2026-12-29",
     kind: "generator",
     hub: "generators",
     name: "Gemini / Nano Banana",
@@ -572,8 +576,9 @@ export const landingPages: LandingPageData[] = [
       {
         heading: "What cleaning is useful for",
         body: [
-          "Cleaning removes the manifest and any other metadata, which matters for privacy and for workflows that expect plain files. It does not hide the image's origin: SynthID remains, and since OpenAI also uses SynthID, Google's checks recognize images from both companies.",
+          "A metadata-only copy keeps the original pixels. Google’s SynthID Detector can recognize watermarks from Gemini and participating providers, including OpenAI. Read the provider name in the result to see which tool left the signal.",
         ],
+        link: { href: "/blog/does-removing-metadata-remove-synthid", label: "How to check for SynthID after removing metadata" },
       },
     ],
     steps: {
@@ -599,7 +604,7 @@ export const landingPages: LandingPageData[] = [
         a: "No. BlankAI removes metadata only. SynthID is embedded in the pixels and survives cleaning.",
       },
     ],
-    checkers: [CHECK_GEMINI, CHECK_CONTENT_CREDENTIALS],
+    checkers: [CHECK_SYNTHID, CHECK_CONTENT_CREDENTIALS],
     sources: [SRC.googleIdentify, SRC.googleGeminiVerify, SRC.geminiHelp, { label: "Google: Gemini Omni Flash and Nano Banana 2 Lite (June 2026)", href: "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-omni-flash-nano-banana-2-lite/" }],
     related: [
       "/ai-generator-metadata",

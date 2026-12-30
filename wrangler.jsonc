@@ -1,5 +1,12 @@
 {
   "name": "blankai-app",
   "pages_build_output_dir": "./dist/public",
-  "compatibility_date": "2026-03-13"
+  "compatibility_date": "2026-03-13",
+  "env": {
+    "production": {
+      "services": [
+        { "binding": "IMAGE_CHECK_LIMITER", "service": "blankai-verification-limit" }
+      ]
+    }
+  }
 }
