@@ -19,7 +19,9 @@ export function readXmp(text: string) {
   let field: string[] | undefined;
   let value = "";
   let aigc = false;
+  let location = false;
   function target(uri: string, local: string) {
+    if (/^GPS|^Location(?:Created|Shown)?$/.test(local)) location = true;
     if (uri === IPTC && local === "DigitalSourceType") return sources;
     if (uri === XMP && local === "CreatorTool") return tools;
     if (uri === "http://ns.adobe.com/photoshop/1.0/" && local === "Credit") return tools;
@@ -46,7 +48,7 @@ export function readXmp(text: string) {
     stack.pop();
   });
   parser.write(text.replace(/\0+$/, "")).close();
-  return { sources, tools, aigc };
+  return { sources, tools, aigc, location };
 }
 
 const decoder = new TextDecoder();

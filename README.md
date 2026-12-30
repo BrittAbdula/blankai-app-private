@@ -3,6 +3,7 @@
 BlankAI is an image metadata cleaner focused on privacy-first, browser-only processing.
 
 - Metadata scans, cleaning, comparisons and redaction stay on the device
+- The Video Metadata Remover checks MP4 and MOV files locally and clears selected metadata without re-encoding
 - The OpenAI Image Checker previews batches locally and uploads confirmed images individually
 - JPG, PNG and WebP are cleaned without re-encoding, so the pixels stay identical
 - Cloudflare Pages friendly deployment
@@ -138,6 +139,7 @@ vite.config.ts         Main Vite config
 
 - `/` main metadata remover
 - `/openai-image-checker` local preview and optional OpenAI verification
+- `/video-metadata-remover` local video AI source check, GPS and metadata cleanup
 - `/exif-viewer` metadata inspection tool
 - `/image-diff` original vs processed comparison
 - `/screenshot-redactor` local screenshot privacy redaction
@@ -152,6 +154,12 @@ vite.config.ts         Main Vite config
 This release is available as an open-source GitHub repository at the link above.
 
 The extension build has its own notes in [`extension/README.md`](./extension/README.md).
+
+## Video Metadata Remover
+
+Select one MP4 or MOV. The browser reads container headers and supported QuickTime, XMP and AIGC tags. For embedded C2PA credentials it loads the self-hosted SDK and checks the active manifest locally up to 1 GB. Remote manifest and OCSP requests are disabled. Missing declarations do not prove human authorship.
+
+Cleaning replaces selected metadata with equal-length empty space and clears selected timestamp fields. Media bytes, offsets and rotation stay intact. The copy is scanned again before download. Editing GPS alone may invalidate retained credentials. Keep the original. Fragmented files and unsupported metadata tracks are read-only. Private tags, tracks and data embedded in audio or video may still contain sensitive information.
 
 ## Screenshot Redactor
 

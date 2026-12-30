@@ -76,6 +76,9 @@ try {
       };
     }, html);
     const route = new URL(url).pathname;
+    if (route === '/' || route === '/tiktok-ai-generated-label') {
+      assert.ok(html.split('<footer')[0].includes('href="/video-metadata-remover"'), route);
+    }
     if (['/instagram-ai-info-label', '/tiktok-ai-generated-label', '/remove-ai-content-credentials',
         '/remove-metadata-from-chatgpt-images', '/remove-metadata-from-apple-image-playground-images'].includes(route)) {
       assert.match(html, /href="\/ai-info-remover(?:#tiktok)?"/, route);
@@ -372,6 +375,12 @@ try {
   assert.ok(await page.evaluate(() => window.events.some(e => e.name === 'remover_report_failed')));
   blockReports = false;
   console.log('PASS: 320px viewport, missing viewer and report scripts, clean PNG still downloadable');
+
+  assert.ok(urls.includes('https://blankai.app/video-metadata-remover'));
+  await page.goto(origin + '/video-metadata-remover', { waitUntil: 'networkidle0' });
+  assert.match(await page.$eval('main input[type=file]', node => node.accept), /\.mp4,\.mov/);
+  assert.ok(!requests.some(url => /\/(videoCredentials-|c2pa_bg-)/.test(url)), 'credential SDK must be lazy');
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth));
 
   assert.ok(urls.includes('https://blankai.app/openai-image-checker'));
   await page.goto(origin + '/openai-image-checker', { waitUntil: 'networkidle0' });

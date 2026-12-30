@@ -50,7 +50,8 @@ function buildRoutes(): RouteSpec[] {
   ): RouteSpec => ({ path: p, out: outFile(p), lastmod, changefreq, priority, sitemap: true });
 
   const routes: RouteSpec[] = [
-    r("/", 1.0, "weekly", "2026-12-29"),
+    r("/", 1.0, "weekly", "2026-12-30"),
+    r("/video-metadata-remover", 0.8, "monthly", "2026-12-30"),
     r("/openai-image-checker", 0.8, "monthly", "2026-12-29"),
     r("/ai-info-remover", 0.8, "monthly", "2026-12-29"),
     r("/exif-viewer", 0.8, "monthly", "2026-12-27"),
@@ -60,7 +61,7 @@ function buildRoutes(): RouteSpec[] {
     ...landingPages.map((page) => r(`/${page.slug}`, page.kind === "core" ? 0.9 : 0.8, "monthly", page.dateModifiedISO)),
     r("/blog", 0.7, "weekly", blogPosts.map((post) => post.dateModifiedISO ?? post.dateISO).sort().at(-1)),
     ...blogPosts.map((post) => r(`/blog/${post.slug}`, 0.6, "monthly", post.dateModifiedISO ?? post.dateISO)),
-    r("/privacy", 0.2, "yearly", "2026-12-29"),
+    r("/privacy", 0.2, "yearly", "2026-12-30"),
     r("/terms", 0.2, "yearly", "2026-12-29"),
   ];
   routes.push({ path: "/404", out: "404.html", lastmod: CONTENT_REVIEWED_ISO, changefreq: "yearly", priority: 0, sitemap: false, noindex: true });
@@ -157,6 +158,7 @@ function llmsTxt(): string {
     `- [AI Info Remover](${SITE}/ai-info-remover): Check up to 20 photos for embedded AI label signals, see what they mean for a social platform, and re-scan a clean copy.`,
     `- [EXIF Viewer](${SITE}/exif-viewer): Inspect GPS, camera, AI generation and provenance fields locally.`,
     `- [Screenshot Redactor](${SITE}/screenshot-redactor): Hide emails, phone numbers and faces locally, review areas and export a flattened PNG.`,
+    `- [Video Metadata Remover](${SITE}/video-metadata-remover): Inspect MP4 and MOV files for AI declarations and GPS, remove selected metadata locally and recheck the lossless copy.`,
     `- [Image Diff](${SITE}/image-diff): Compare an original and a cleaned image pixel by pixel.`,
     "",
     "## Guides by AI generator",

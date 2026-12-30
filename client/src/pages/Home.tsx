@@ -513,6 +513,9 @@ export default function Home() {
             <Link href="/ai-info-remover" className="px-3 py-1.5 rounded-full border border-border hover:border-cyan/30 hover:text-cyan transition-colors">
               AI Info Remover
             </Link>
+            <Link href="/video-metadata-remover" className="px-3 py-1.5 rounded-full border border-border hover:border-cyan/30 hover:text-cyan transition-colors">
+              Video Metadata Remover
+            </Link>
             <Link href="/exif-viewer" className="px-3 py-1.5 rounded-full border border-border hover:border-cyan/30 hover:text-cyan transition-colors">
               EXIF Viewer
             </Link>

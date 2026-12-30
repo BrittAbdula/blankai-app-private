@@ -12,6 +12,7 @@ import BlogPost from "./pages/BlogPost";
 
 const ScreenshotRedactor = lazy(() => import("./pages/ScreenshotRedactor"));
 const OpenAIImageChecker = lazy(() => import("./pages/OpenAIImageChecker"));
+const VideoMetadataRemover = lazy(() => import("./pages/VideoMetadataRemover"));
 const AiInfoRemover = lazy(() => import("./pages/AiInfoRemover"));
 const ImageDiff = lazy(() => import("./pages/ImageDiff"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
@@ -26,6 +27,7 @@ function Router() {
     <Switch>
       <Route path={"/"} component={Home} />
       <Route path={"/openai-image-checker"} component={OpenAIImageChecker} />
+      <Route path={"/video-metadata-remover"} component={VideoMetadataRemover} />
       <Route path={"/ai-info-remover"} component={AiInfoRemover} />
       <Route path={"/screenshot-redactor"} component={ScreenshotRedactor} />
       <Route path={"/image-diff"} component={ImageDiff} />

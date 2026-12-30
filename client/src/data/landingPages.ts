@@ -1345,7 +1345,7 @@ export const landingPages: LandingPageData[] = [
   // ── Platform: TikTok ──────────────────────────────────────────────────────────
   {
     slug: "tiktok-ai-generated-label",
-    dateModifiedISO: "2026-12-27",
+    dateModifiedISO: "2026-12-30",
     kind: "platform",
     hub: "platforms",
     name: "TikTok “AI-generated”",
@@ -1395,8 +1395,9 @@ export const landingPages: LandingPageData[] = [
       {
         heading: "Where BlankAI helps",
         body: [
-          "For photo posts, BlankAI shows what each image carries, including GPS from your phone, and writes clean copies. It does not process video yet.",
+          "For photo posts, BlankAI shows what each image carries, including GPS from your phone, and writes clean copies. For MP4 and MOV videos, use the separate local video tool.",
         ],
+        link: { href: "/video-metadata-remover", label: "Check video metadata and remove GPS" },
       },
     ],
     faqs: [
@@ -1414,7 +1415,7 @@ export const landingPages: LandingPageData[] = [
       },
       {
         q: "Does BlankAI work on videos?",
-        a: "Not yet. BlankAI currently cleans JPG, PNG, WebP, AVIF and HEIC images.",
+        a: "Yes. The Video Metadata Remover checks MP4 and MOV files for AI declarations and removes selected tags without re-encoding. It cannot remove watermarks in the video or audio.",
       },
     ],
     sources: [

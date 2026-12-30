@@ -25,7 +25,7 @@ export default function PrivacyPolicy() {
     window.scrollTo(0, 0);
   }, []);
 
-  const lastUpdated = "December 29, 2026";
+  const lastUpdated = "December 30, 2026";
   const effectiveDate = "September 25, 2026";
   const contactEmail = "support@blankai.app";
   const siteUrl = "https://blankai.app";
@@ -113,6 +113,8 @@ export default function PrivacyPolicy() {
             <p>
               Metadata inspection and cleaning, format conversion and image comparison run in your browser.
               These tools do not send your images to us or any third party.
+              The Video Metadata Remover checks and cleans MP4 and MOV files locally. Your video, its metadata
+              and the results stay on your device. Credential checks use embedded data without contacting the issuer.
             </p>
             <p>
               The Screenshot Redactor downloads recognition software and models from this site only when you start a scan.

@@ -16,6 +16,9 @@ importers:
 
   .:
     dependencies:
+      '@contentauth/c2pa-web':
+        specifier: 0.17.5
+        version: 0.17.5
       '@hookform/resolvers':
         specifier: ^5.2.2
         version: 5.2.2(react-hook-form@7.64.0(react@19.2.1))
@@ -390,6 +393,18 @@ packages:
 
   '@chevrotain/utils@11.0.3':
     resolution: {integrity: sha512-YslZMgtJUyuMbZ+aKvfF3x1f5liK4mWNxghFRv7jqRR9C3R3fAOGTTKvxXDa2Y1s9zSbcpuO0cAxDYsc9SrXoQ==}
+
+  '@contentauth/c2pa-types@0.8.0':
+    resolution: {integrity: sha512-JGqhFynV2fcz1HnbkhDciZ+4N2Ul4w5cnPMOJ5OXlrQ5frGrQTXhrIZCop9FbjaA2OB5k9Q6vVLxVrEiYMhcsw==}
+
+  '@contentauth/c2pa-utilities@0.5.3':
+    resolution: {integrity: sha512-ChsEcHNTl2scKjJ+nulLEea9Qa3ya9Ib3Ag9HTgfQ4ioYJAvTw5TE8stof3ZUi/nvNrYPcnWAFZQIDqfK6QYRA==}
+
+  '@contentauth/c2pa-wasm@0.15.5':
+    resolution: {integrity: sha512-pU9S7dO74pTVZzJclxgSU2DRWwn6d/bwgkVJwwfiE2Qkhvo9Z+5DF2TzNXKyMGwu4MLFkT/95ryw4uKN/tjd9Q==}
+
+  '@contentauth/c2pa-web@0.17.5':
+    resolution: {integrity: sha512-GbtLocfLfssYjlgzcgExbHuRtB8RfpMxwzrII9hDdyCy1ELPWU7ZFRa1lHwZiosy5KDBDLGa6fNnk8KsnRxDig==}
 
   '@date-fns/tz@1.4.1':
     resolution: {integrity: sha512-P5LUNhtbj6YfI3iJjw5EL9eUAG6OitD0W3fWQcpQjDRc/QIsL0tRNuO1PcDvPccWL1fSTXXdE1ds+l95DV/OFA==}
@@ -2659,6 +2674,9 @@ packages:
   heic2any@0.0.4:
     resolution: {integrity: sha512-3lLnZiDELfabVH87htnRolZ2iehX9zwpRyGNz22GKXIu0fznlblf0/ftppXKNqS26dqFSeqfIBhAmAj/uSp0cA==}
 
+  highgain@0.1.0:
+    resolution: {integrity: sha512-Vw/g2upw4MYLZ9e95k79+idMoPFEKvTQVTce9LCDfI+T6AiG+SdiR4WDKszB1grQy0O+uhxd6cqbdi3VhECdbA==}
+
   html-url-attributes@3.0.1:
     resolution: {integrity: sha512-ol6UPyBWqsrO6EJySPz2O7ZSr856WDrEzM5zMqp+FJJLGMW35cLYmmZnl0vztAZxRUoNZJFTCohfjuIJ8I4QBQ==}
 
@@ -3667,6 +3685,10 @@ packages:
     resolution: {integrity: sha512-q5W7tVM71e2xjHZTlgfTDoPF/SmqKG5hddq9SzR49CH2hayqRKJtQ4mtRlSxKaJlR/+9rEM+mnBHf7I2/BQcpQ==}
     engines: {node: '>=6.10'}
 
+  ts-deepmerge@8.0.0:
+    resolution: {integrity: sha512-133O+10nJmVI8w5xeVZPEv5PIrv7iaUae07wv1aH8XJH95Ur6YIhWAPhPyP1YPlbPS9fCVcNIZTu7m8urRVF0A==}
+    engines: {node: '>=14.13.1'}
+
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
 
@@ -4142,6 +4164,22 @@ snapshots:
   '@chevrotain/types@11.0.3': {}
 
   '@chevrotain/utils@11.0.3': {}
+
+  '@contentauth/c2pa-types@0.8.0': {}
+
+  '@contentauth/c2pa-utilities@0.5.3':
+    dependencies:
+      '@contentauth/c2pa-types': 0.8.0
+      ts-deepmerge: 8.0.0
+
+  '@contentauth/c2pa-wasm@0.15.5': {}
+
+  '@contentauth/c2pa-web@0.17.5':
+    dependencies:
+      '@contentauth/c2pa-types': 0.8.0
+      '@contentauth/c2pa-utilities': 0.5.3
+      '@contentauth/c2pa-wasm': 0.15.5
+      highgain: 0.1.0
 
   '@date-fns/tz@1.4.1': {}
 
@@ -6428,6 +6466,8 @@ snapshots:
 
   heic2any@0.0.4: {}
 
+  highgain@0.1.0: {}
+
   html-url-attributes@3.0.1: {}
 
   html-void-elements@3.0.0: {}
@@ -7777,6 +7817,8 @@ snapshots:
   trough@2.2.0: {}
 
   ts-dedent@2.2.0: {}
+
+  ts-deepmerge@8.0.0: {}
 
   tslib@2.8.1: {}
 

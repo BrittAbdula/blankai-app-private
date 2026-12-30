@@ -85,6 +85,7 @@ export default function SiteFooter() {
             title="Tools"
             links={[
               { href: "/", label: "AI Metadata Remover" },
+              { href: "/video-metadata-remover", label: "Video Metadata Remover" },
               { href: "/openai-image-checker", label: "OpenAI Image Checker" },
               { href: "/exif-viewer", label: "EXIF Viewer" },
               { href: "/image-diff", label: "Image Diff" },
